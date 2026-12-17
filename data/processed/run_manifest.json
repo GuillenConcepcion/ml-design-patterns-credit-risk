@@ -1,0 +1,51 @@
+{
+  "service": "ml-design-patterns-credit-risk",
+  "model_version": "v1.0.0-champion",
+  "generated_at_utc": "2026-12-17T16:33:34.412955+00:00",
+  "economics": {
+    "net_interest_margin_rate": 0.14,
+    "loss_given_default": 0.65,
+    "manual_review_cost_usd": 45.0,
+    "manual_review_default_reduction": 0.45,
+    "triage_approve_max_pd": 0.12,
+    "triage_decline_min_pd": 0.28
+  },
+  "validation_metrics": {
+    "val_roc_auc": 0.7801,
+    "val_pr_auc": 0.454,
+    "val_brier_score": 0.1125,
+    "heuristic_val_roc_auc": 0.7529,
+    "heuristic_val_pr_auc": 0.4112
+  },
+  "drift_gate": {
+    "predicted_pd_psi": 0.3553,
+    "n_critical_features": 2,
+    "retrain_triggered": true
+  },
+  "artifacts": {
+    "credit_applications.csv": {
+      "bytes": 526407,
+      "sha256": "9f7adaaf59aacdac8529efd4531cfb5b4c9b5fc3d591cd118fe7a9a482ba3d5a"
+    },
+    "drift_monitor.csv": {
+      "bytes": 251,
+      "sha256": "1cc707e55f57cb661e0454fe6710b529e14aad53f872fa9ef776ea595f14c031"
+    },
+    "fairness_audit.csv": {
+      "bytes": 607,
+      "sha256": "dd05a502d5d9513a28b187a32be13049c9ee43cb13787901961023b9c1aafe77"
+    },
+    "global_explanations.csv": {
+      "bytes": 383,
+      "sha256": "172163594eeb1934c14eb992a31c46c6c1bf60360cac707e952edf524d0b8538"
+    },
+    "policy_benchmark.csv": {
+      "bytes": 448,
+      "sha256": "0a4c98da101c4487726261826bc24838b69a54cb57bc667343d2dde09209de86"
+    },
+    "models/credit_champion_pipeline.joblib": {
+      "bytes": 3435911,
+      "sha256": "08bbb5443d415f456c83489eed719fa51ca7e9b283cad0a45239a0b8a82bc692"
+    }
+  }
+}

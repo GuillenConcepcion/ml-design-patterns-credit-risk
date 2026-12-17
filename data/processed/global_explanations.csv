@@ -1,0 +1,12 @@
+feature,importance_mean,importance_std
+credit_score,0.26445,0.01796
+dti_ratio,0.10378,0.01401
+open_banking_cashflow_ratio,0.00959,0.01744
+zip_code,0.00659,0.00994
+delinquencies_2y,0.00233,0.01127
+age_group,0.0,0.0
+loan_amount_usd,-0.00128,0.00812
+region,-0.006,0.00439
+employment_type,-0.00704,0.00809
+merchant_industry,-0.01046,0.00591
+annual_income_usd,-0.0266,0.00436

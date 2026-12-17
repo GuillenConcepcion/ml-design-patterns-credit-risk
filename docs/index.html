@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ML Design Patterns Credit Risk Cockpit — Guillén Concepción</title>
+<style>
+  :root { --bg:#0b1120; --surface:#111827; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --emerald:#10b981; --amber:#f59e0b; --rose:#f43f5e; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:radial-gradient(circle at top right,#172554 0%,var(--bg) 48%); color:var(--text); min-height:100vh; }
+  header { padding:18px 26px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; background:rgba(11,17,32,.92); }
+  .container { max-width:1360px; margin:0 auto; padding:20px; }
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-bottom:18px; }
+  .kpi { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .kpi .lbl { font-size:.73rem; color:var(--muted); text-transform:uppercase; }
+  .kpi .val { font-size:1.5rem; font-weight:800; margin-top:6px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .card h2 { font-size:1.02rem; margin-bottom:6px; }
+  .sub { font-size:.8rem; color:var(--muted); margin-bottom:12px; }
+  table { width:100%; border-collapse:collapse; font-size:.82rem; }
+  th, td { padding:9px 10px; border-bottom:1px solid rgba(51,65,85,.6); text-align:left; }
+  th { color:var(--muted); font-size:.72rem; text-transform:uppercase; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .c-em { color:var(--emerald); } .c-ac { color:var(--accent); } .c-am { color:var(--amber); } .c-ro { color:var(--rose); }
+  .badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:.72rem; font-weight:700; border:1px solid var(--border); }
+  footer { margin-top:20px; padding-top:12px; border-top:1px solid var(--border); display:flex; justify-content:space-between; font-size:.78rem; color:var(--muted); flex-wrap:wrap; }
+  footer a { color:var(--accent); text-decoration:none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 style="font-size:1.2rem;">ML Design Patterns — Credit Risk &amp; 3-Way Triage Cockpit</h1>
+    <p style="font-size:.8rem;color:var(--muted);">15 Patrones de Diseño ML (Lakshmanan, Robinson &amp; Munn) · FastAPI · Fairness Lens · PSI Drift</p>
+  </div>
+  <div><span class="badge c-ac">Guillén Concepción · Senior DS &amp; MLOps</span></div>
+</header>
+<div class="container">
+  <div class="kpi-grid" id="kpis"></div>
+  <div class="card">
+    <h2>1. Comparativa Financiera: Heuristic Benchmark (P28) vs. Ensemble Calibrado + 3-Way Triage (P5/P7/P8/P9/P10)</h2>
+    <p class="sub">Evaluación en holdout determinista (Pattern 22 Repeatable Splitting)</p>
+    <div style="overflow-x:auto;"><table><thead><tr><th>Política</th><th class="num">Approve %</th><th class="num">Neutral %</th><th class="num">Decline %</th><th class="num">ROC-AUC</th><th class="num">PR-AUC</th><th class="num">P&amp;L Portafolio</th></tr></thead><tbody id="pol-tbl"></tbody></table></div>
+  </div>
+  <div class="card">
+    <h2>2. Responsible AI — Fairness Lens (P30) &amp; Continued Model Evaluation / Drift (P18)</h2>
+    <p class="sub">Auditoría de Regla del 80% (Disparate Impact) y Monitoreo PSI ante shock macroeconómico</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:16px;">
+      <div><table><thead><tr><th>Dimensión</th><th>Grupo</th><th class="num">Funded %</th><th class="num">DI Ratio</th><th class="num">Regla 80%</th></tr></thead><tbody id="fair-tbl"></tbody></table></div>
+      <div><table><thead><tr><th>Señal</th><th class="num">PSI</th><th class="num">KS Stat</th><th>Estado</th></tr></thead><tbody id="drift-tbl"></tbody></table></div>
+    </div>
+  </div>
+  <footer>
+    <div>Generado automáticamente · <span id="ts"></span></div>
+    <div><strong>Guillén Concepción</strong> · <a href="https://github.com/GuillenConcepcion" target="_blank">GitHub</a> · <a href="https://www.linkedin.com/in/guillen-concepcion-25266b127" target="_blank">LinkedIn</a></div>
+  </footer>
+</div>
+<script>
+const D = {"generated_at":"2026-12-17 16:33 UTC","policies":[{"policy":"1. Heuristic Benchmark (P28 \u00b7 Binary)","n_applications":720,"approve_pct":49.9,"neutral_review_pct":0.0,"decline_pct":50.1,"default_rate_funded_pct":4.74,"roc_auc":0.7993,"pr_auc":0.5141,"realized_portfolio_pnl_usd":694604.84,"pnl_per_application_usd":964.73},{"policy":"2. Stacking Ensemble (P7/P10 \u00b7 Binary)","n_applications":720,"approve_pct":75.6,"neutral_review_pct":0.0,"decline_pct":24.4,"default_rate_funded_pct":7.72,"roc_auc":0.8145,"pr_auc":0.4907,"realized_portfolio_pnl_usd":820027.31,"pnl_per_application_usd":1138.93},{"policy":"3. Stacking + 3-Way Triage (P5/P8/P9 Neutral)","n_applications":720,"approve_pct":58.6,"neutral_review_pct":25.8,"decline_pct":15.6,"default_rate_funded_pct":9.7,"roc_auc":0.8145,"pr_auc":0.4907,"realized_portfolio_pnl_usd":959359.23,"pnl_per_application_usd":1332.44}],"fairness":[{"slice_dimension":"age_group","group":"18-29","n_samples":158,"funded_rate_pct":80.38,"disparate_impact_ratio":0.894,"passes_80pct_rule":true,"equal_opportunity_tpr_pct":90.08,"false_positive_funding_pct":33.33,"mean_predicted_pd_pct":15.87},{"slice_dimension":"age_group","group":"30-44","n_samples":267,"funded_rate_pct":84.64,"disparate_impact_ratio":0.942,"passes_80pct_rule":true,"equal_opportunity_tpr_pct":90.39,"false_positive_funding_pct":50.0,"mean_predicted_pd_pct":15.38},{"slice_dimension":"age_group","group":"45-59","n_samples":206,"funded_rate_pct":84.95,"disparate_impact_ratio":0.945,"passes_80pct_rule":true,"equal_opportunity_tpr_pct":91.02,"false_positive_funding_pct":58.97,"mean_predicted_pd_pct":16.58},{"slice_dimension":"age_group","group":"60+","n_samples":89,"funded_rate_pct":89.89,"disparate_impact_ratio":1.0,"passes_80pct_rule":true,"equal_opportunity_tpr_pct":91.14,"false_positive_funding_pct":80.0,"mean_predicted_pd_pct":12.74},{"slice_dimension":"region","group":"Central","n_samples":160,"funded_rate_pct":86.25,"disparate_impact_ratio":0.997,"passes_80pct_rule":true,"equal_opportunity_tpr_pct":94.03,"false_positive_funding_pct":46.15,"mean_predicted_pd_pct":15.56},{"slice_dimension":"region","group":"Coastal","n_samples":140,"funded_rate_pct":83.57,"disparate_impact_ratio":0.966,"passes_80pct_rule":true,"equal_opportunity_tpr_pct":89.92,"false_positive_funding_pct":47.62,"mean_predicted_pd_pct":15.82},{"slice_dimension":"region","group":"Metro-North","n_samples":227,"funded_rate_pct":81.94,"disparate_impact_ratio":0.947,"passes_80pct_rule":true,"equal_opportunity_tpr_pct":87.89,"false_positive_funding_pct":51.35,"mean_predicted_pd_pct":16.82},{"slice_dimension":"region","group":"Metro-South","n_samples":193,"funded_rate_pct":86.53,"disparate_impact_ratio":1.0,"passes_80pct_rule":true,"equal_opportunity_tpr_pct":91.41,"false_positive_funding_pct":60.0,"mean_predicted_pd_pct":13.68}],"drift":[{"signal":"credit_score","psi":0.1621,"ks_stat":0.178,"ks_pvalue":0.0,"status":"WARNING"},{"signal":"dti_ratio","psi":0.2506,"ks_stat":0.1562,"ks_pvalue":0.0,"status":"CRITICAL"},{"signal":"annual_income_usd","psi":0.0198,"ks_stat":0.0392,"ks_pvalue":0.526157,"status":"STABLE"},{"signal":"loan_amount_usd","psi":0.0351,"ks_stat":0.0468,"ks_pvalue":0.307194,"status":"STABLE"},{"signal":"predicted_pd","psi":0.3553,"ks_stat":0.2503,"ks_pvalue":0.0,"status":"CRITICAL"}],"explanations":[{"feature":"credit_score","importance_mean":0.26445,"importance_std":0.01796},{"feature":"dti_ratio","importance_mean":0.10378,"importance_std":0.01401},{"feature":"open_banking_cashflow_ratio","importance_mean":0.00959,"importance_std":0.01744},{"feature":"zip_code","importance_mean":0.00659,"importance_std":0.00994},{"feature":"delinquencies_2y","importance_mean":0.00233,"importance_std":0.01127},{"feature":"age_group","importance_mean":0.0,"importance_std":0.0},{"feature":"loan_amount_usd","importance_mean":-0.00128,"importance_std":0.00812},{"feature":"region","importance_mean":-0.006,"importance_std":0.00439}],"patterns":[{"id":"P1","name":"Hashed Feature","cat":"Data Representation","module":"features.py"},{"id":"P3","name":"Feature Cross","cat":"Data Representation","module":"features.py"},{"id":"P5","name":"Reframing (PD -> Expected Loss)","cat":"Problem Representation","module":"modeling.py"},{"id":"P7","name":"Ensembles (Stacking)","cat":"Problem Representation","module":"modeling.py"},{"id":"P8","name":"Cascade (PD -> Triage)","cat":"Problem Representation","module":"modeling.py"},{"id":"P9","name":"Neutral Class (Manual Review)","cat":"Problem Representation","module":"modeling.py"},{"id":"P10","name":"Rebalancing + Calibration","cat":"Problem Representation","module":"modeling.py"},{"id":"P16","name":"Stateless Serving Function","cat":"Resilient Serving","module":"api.py"},{"id":"P17","name":"Batch Serving","cat":"Resilient Serving","module":"cli.py"},{"id":"P18","name":"Continued Model Evaluation (Drift)","cat":"Resilient Serving","module":"governance.py"},{"id":"P20","name":"Keyed Predictions","cat":"Resilient Serving","module":"api.py"},{"id":"P21","name":"Transform (Zero Skew Pipeline)","cat":"Reproducibility","module":"features.py"},{"id":"P22","name":"Repeatable Splitting (Entity Hash)","cat":"Reproducibility","module":"data.py"},{"id":"P23","name":"Bridged Schema (v1 -> v2)","cat":"Reproducibility","module":"data.py"},{"id":"P25","name":"Workflow Pipeline","cat":"Reproducibility","module":"cli.py"},{"id":"P27","name":"Model Versioning (SHA-256 Manifest)","cat":"Reproducibility","module":"governance.py"},{"id":"P28","name":"Heuristic Benchmark","cat":"Responsible AI","module":"modeling.py"},{"id":"P29","name":"Explainable Predictions","cat":"Responsible AI","module":"governance.py"},{"id":"P30","name":"Fairness Lens (Slice Audit)","cat":"Responsible AI","module":"governance.py"}]};
+const fmt = v => (v < 0 ? "-$" : "$") + Math.abs(Number(v)).toLocaleString("en-US", {maximumFractionDigits:0});
+document.getElementById("ts").textContent = D.generated_at;
+const p0 = D.policies[0], p2 = D.policies[D.policies.length - 1];
+const lift = p2.realized_portfolio_pnl_usd - p0.realized_portfolio_pnl_usd;
+document.getElementById("kpis").innerHTML = [
+  ["Heuristic Benchmark P&L (P28)", fmt(p0.realized_portfolio_pnl_usd), "c-am"],
+  ["Ensemble + 3-Way Triage P&L", fmt(p2.realized_portfolio_pnl_usd), "c-em"],
+  ["Lift Financiero vs. Heurística", (lift >= 0 ? "+" : "") + fmt(lift), "c-ac"],
+  ["PR-AUC Champion (Holdout)", p2.pr_auc.toFixed(4), "c-em"],
+].map(([l,v,c]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`).join("");
+
+document.getElementById("pol-tbl").innerHTML = D.policies.map(r => `<tr>
+  <td><strong>${r.policy}</strong></td><td class="num">${r.approve_pct}%</td><td class="num">${r.neutral_review_pct}%</td>
+  <td class="num">${r.decline_pct}%</td><td class="num">${r.roc_auc.toFixed(4)}</td><td class="num">${r.pr_auc.toFixed(4)}</td>
+  <td class="num c-em"><strong>${fmt(r.realized_portfolio_pnl_usd)}</strong></td></tr>`).join("");
+
+document.getElementById("fair-tbl").innerHTML = D.fairness.map(r => `<tr>
+  <td>${r.slice_dimension}</td><td>${r.group}</td><td class="num">${r.funded_rate_pct}%</td>
+  <td class="num">${r.disparate_impact_ratio.toFixed(3)}</td>
+  <td class="${r.passes_80pct_rule?'c-em':'c-ro'}"><strong>${r.passes_80pct_rule?'PASS':'REVIEW'}</strong></td></tr>`).join("");
+
+document.getElementById("drift-tbl").innerHTML = D.drift.map(r => `<tr>
+  <td><code>${r.signal}</code></td><td class="num">${r.psi.toFixed(4)}</td><td class="num">${r.ks_stat.toFixed(4)}</td>
+  <td class="${r.status==='CRITICAL'?'c-ro':(r.status==='WARNING'?'c-am':'c-em')}"><strong>${r.status}</strong></td></tr>`).join("");
+</script>
+</body>
+</html>

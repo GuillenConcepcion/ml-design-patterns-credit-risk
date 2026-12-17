@@ -1,0 +1,6 @@
+signal,psi,ks_stat,ks_pvalue,status
+credit_score,0.1621,0.178,0.0,WARNING
+dti_ratio,0.2506,0.1562,0.0,CRITICAL
+annual_income_usd,0.0198,0.0392,0.526157,STABLE
+loan_amount_usd,0.0351,0.0468,0.307194,STABLE
+predicted_pd,0.3553,0.2503,0.0,CRITICAL

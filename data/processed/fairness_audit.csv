@@ -1,0 +1,9 @@
+slice_dimension,group,n_samples,funded_rate_pct,disparate_impact_ratio,passes_80pct_rule,equal_opportunity_tpr_pct,false_positive_funding_pct,mean_predicted_pd_pct
+age_group,18-29,158,80.38,0.894,True,90.08,33.33,15.87
+age_group,30-44,267,84.64,0.942,True,90.39,50.0,15.38
+age_group,45-59,206,84.95,0.945,True,91.02,58.97,16.58
+age_group,60+,89,89.89,1.0,True,91.14,80.0,12.74
+region,Central,160,86.25,0.997,True,94.03,46.15,15.56
+region,Coastal,140,83.57,0.966,True,89.92,47.62,15.82
+region,Metro-North,227,81.94,0.947,True,87.89,51.35,16.82
+region,Metro-South,193,86.53,1.0,True,91.41,60.0,13.68
