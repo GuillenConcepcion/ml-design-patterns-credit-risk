@@ -20,7 +20,9 @@ jobs:
         run: uv python install 3.13
       - name: Sync dependencies
         run: uv sync --python 3.13
-      - name: Run Ruff linter
-        run: uv run ruff check src tests
+      - name: Run Ruff linter & format check
+        run: |
+          uv run ruff check src tests
+          uv run ruff format --check src tests
       - name: Run Pytest suite with coverage
         run: uv run pytest -v --cov=credit_patterns --cov-report=term-missing --cov-fail-under=80

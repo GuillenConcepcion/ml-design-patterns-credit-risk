@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
 import joblib
 import pandas as pd
@@ -18,25 +19,31 @@ from .governance import (
     write_run_manifest,
 )
 from .modeling import (
+    apply_three_way_triage,
     evaluate_financial_portfolio,
     heuristic_benchmark_pd,
     train_rebalanced_stacking_model,
 )
 
 
-def run_pipeline(n_samples: int = 5000) -> dict:
-    """Execute end-to-end ML Design Patterns workflow pipeline."""
-    DATA_PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    MODELS_DIR.mkdir(parents=True, exist_ok=True)
+def run_pipeline(
+    n_samples: int = 5000,
+    processed_dir: Path = DATA_PROCESSED_DIR,
+    models_dir: Path = MODELS_DIR,
+    sync_github_pages: bool = True,
+) -> dict:
+    """Pattern 25 (Workflow Pipeline): execute end-to-end training, evaluation, governance & cockpit."""
+    processed_dir.mkdir(parents=True, exist_ok=True)
+    models_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Generate & validate dataset + Pattern 22 (Repeatable Entity Split)
     df = generate_credit_dataset(n_samples=n_samples, drift_shift=False)
     validate_credit_contract(df, require_target=True)
     train_df, val_df, test_df = repeatable_entity_split(df, entity_col="applicant_id")
 
-    # 2. Train Pattern 21 (Transform) + Pattern 10 (Rebalancing) + Pattern 7 (Stacking Ensemble)
+    # 2. Train Pattern 21 (Transform) + Pattern 10 (Rebalancing + Calibration) + Pattern 7 (Stacking)
     model, val_metrics = train_rebalanced_stacking_model(train_df, val_df)
-    model_path = MODELS_DIR / "credit_champion_pipeline.joblib"
+    model_path = models_dir / "credit_champion_pipeline.joblib"
     joblib.dump(model, model_path)
 
     # 3. Evaluate Pattern 28 (Heuristic) vs. Binary Ensemble vs. 3-Way Neutral Triage (P5/P8/P9)
@@ -45,13 +52,25 @@ def run_pipeline(n_samples: int = 5000) -> dict:
 
     policy_rows = [
         evaluate_financial_portfolio(
-            test_df, heur_pd, "1. Heuristic Benchmark (P28 · Binary)", econ=DEFAULT_ECONOMICS, use_neutral_class=False
+            test_df,
+            heur_pd,
+            "1. Heuristic Benchmark (P28 · Binary)",
+            econ=DEFAULT_ECONOMICS,
+            use_neutral_class=False,
         ),
         evaluate_financial_portfolio(
-            test_df, test_pd, "2. Stacking Ensemble (P7/P10 · Binary)", econ=DEFAULT_ECONOMICS, use_neutral_class=False
+            test_df,
+            test_pd,
+            "2. Stacking Ensemble (P7/P10 · Binary)",
+            econ=DEFAULT_ECONOMICS,
+            use_neutral_class=False,
         ),
         evaluate_financial_portfolio(
-            test_df, test_pd, "3. Stacking + 3-Way Triage (P5/P8/P9 Neutral)", econ=DEFAULT_ECONOMICS, use_neutral_class=True
+            test_df,
+            test_pd,
+            "3. Stacking + 3-Way Triage (P5/P8/P9 Neutral)",
+            econ=DEFAULT_ECONOMICS,
+            use_neutral_class=True,
         ),
     ]
     policy_df = pd.DataFrame(policy_rows)
@@ -66,20 +85,23 @@ def run_pipeline(n_samples: int = 5000) -> dict:
     drift_df, drift_summary = evaluate_production_drift(test_df, prod_drift_df, test_pd, prod_pd)
 
     # 6. Export Single Source of Truth artifacts + Pattern 27 (SHA-256 Run Manifest)
-    df.to_csv(DATA_PROCESSED_DIR / "credit_applications.csv", index=False)
-    policy_df.to_csv(DATA_PROCESSED_DIR / "policy_benchmark.csv", index=False)
-    exp_df.to_csv(DATA_PROCESSED_DIR / "global_explanations.csv", index=False)
-    fairness_df.to_csv(DATA_PROCESSED_DIR / "fairness_audit.csv", index=False)
-    drift_df.to_csv(DATA_PROCESSED_DIR / "drift_monitor.csv", index=False)
+    df.to_csv(processed_dir / "credit_applications.csv", index=False)
+    policy_df.to_csv(processed_dir / "policy_benchmark.csv", index=False)
+    exp_df.to_csv(processed_dir / "global_explanations.csv", index=False)
+    fairness_df.to_csv(processed_dir / "fairness_audit.csv", index=False)
+    drift_df.to_csv(processed_dir / "drift_monitor.csv", index=False)
 
     manifest_path = write_run_manifest(
-        DATA_PROCESSED_DIR,
+        processed_dir,
         model_path=model_path,
         val_metrics=val_metrics,
         drift_summary=drift_summary,
         econ=DEFAULT_ECONOMICS,
     )
-    dash_path = build_dashboard(processed_dir=DATA_PROCESSED_DIR)
+    dash_path = build_dashboard(
+        processed_dir=processed_dir,
+        sync_github_pages=sync_github_pages,
+    )
 
     return {
         "val_metrics": val_metrics,
@@ -90,11 +112,62 @@ def run_pipeline(n_samples: int = 5000) -> dict:
     }
 
 
-def main() -> None:
+def run_batch_scoring(
+    input_path: Path,
+    output_path: Path,
+    model_path: Path = MODELS_DIR / "credit_champion_pipeline.joblib",
+) -> dict[str, int | str | dict[str, int]]:
+    """Pattern 17 (Batch Serving): offline vectorized scoring of a CSV file with Pattern 20 keys."""
+    if not model_path.exists():
+        raise FileNotFoundError(f"Champion model not found at {model_path}. Run `train` first.")
+    df = pd.read_csv(input_path)
+    validate_credit_contract(df, require_target=False)
+    model = joblib.load(model_path)
+    pd_probs = model.predict_proba(df)[:, 1]
+    triage_df = apply_three_way_triage(df, pd_probs, econ=DEFAULT_ECONOMICS, use_neutral_class=True)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    triage_df.to_csv(output_path, index=False)
+    counts = {str(k): int(v) for k, v in triage_df["decision"].value_counts().to_dict().items()}
+    return {
+        "input_rows": len(df),
+        "output_path": str(output_path),
+        "decision_counts": counts,
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="ML Design Patterns Credit Risk Pipeline CLI")
-    parser.add_argument("--samples", type=int, default=5000, help="Number of synthetic applications")
-    args = parser.parse_args()
-    res = run_pipeline(n_samples=args.samples)
+    parser.add_argument(
+        "--samples",
+        type=int,
+        default=5000,
+        help="Number of synthetic applications (default workflow)",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+
+    train_p = subparsers.add_parser("train", help="Run full P25 training & governance pipeline")
+    train_p.add_argument(
+        "--samples", type=int, default=5000, help="Number of synthetic applications"
+    )
+
+    batch_p = subparsers.add_parser("score-batch", help="Run P17 offline batch scoring on a CSV")
+    batch_p.add_argument("--input", type=Path, required=True, help="Input CSV of loan applications")
+    batch_p.add_argument(
+        "--output", type=Path, required=True, help="Output CSV for keyed decisions"
+    )
+    batch_p.add_argument(
+        "--model",
+        type=Path,
+        default=MODELS_DIR / "credit_champion_pipeline.joblib",
+        help="Path to serialized champion pipeline",
+    )
+
+    args = parser.parse_args(argv)
+    if args.command == "score-batch":
+        res = run_batch_scoring(args.input, args.output, model_path=args.model)
+    else:
+        res = run_pipeline(n_samples=args.samples)
     print(json.dumps(res, indent=2))
 
 

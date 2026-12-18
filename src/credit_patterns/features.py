@@ -45,7 +45,7 @@ class CreditPatternFeatureBuilder(BaseEstimator, TransformerMixin):
     guaranteeing zero training-serving skew between offline notebooks/CLI and online FastAPI.
     """
 
-    def __init__(self, n_industry_buckets: int = 16, n_zip_buckets: int = 24) -> None:
+    def __init__(self, n_industry_buckets: int = 8, n_zip_buckets: int = 8) -> None:
         self.n_industry_buckets = n_industry_buckets
         self.n_zip_buckets = n_zip_buckets
 
@@ -54,7 +54,9 @@ class CreditPatternFeatureBuilder(BaseEstimator, TransformerMixin):
 
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         df = apply_bridged_schema(X)
-        df["loan_to_income_ratio"] = df["loan_amount_usd"] / np.maximum(df["annual_income_usd"], 1.0)
+        df["loan_to_income_ratio"] = df["loan_amount_usd"] / np.maximum(
+            df["annual_income_usd"], 1.0
+        )
 
         # Pattern 3: Feature Crosses (nonlinear domain interactions)
         income_band = pd.cut(

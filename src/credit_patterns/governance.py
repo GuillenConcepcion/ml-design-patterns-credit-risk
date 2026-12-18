@@ -14,8 +14,26 @@ from scipy import stats
 from sklearn.inspection import permutation_importance
 from sklearn.pipeline import Pipeline
 
-from .config import DEFAULT_ECONOMICS, RANDOM_STATE, CreditEconomics
+from .config import DEFAULT_ECONOMICS, MODEL_VERSION, RANDOM_STATE, CreditEconomics
 from .modeling import apply_three_way_triage
+
+_LOCAL_XAI_BASELINE: dict[str, object] = {
+    "credit_score": 685.0,
+    "dti_ratio": 0.30,
+    "delinquencies_2y": 0,
+    "open_banking_cashflow_ratio": 0.90,
+    "employment_type": "Full-Time",
+    "loan_amount_usd": 18_000.0,
+}
+
+_LOCAL_XAI_LABELS: dict[str, str] = {
+    "credit_score": "Credit score",
+    "dti_ratio": "Debt-to-income ratio",
+    "delinquencies_2y": "Recent delinquencies (2y)",
+    "open_banking_cashflow_ratio": "Open-banking cashflow",
+    "employment_type": "Employment type",
+    "loan_amount_usd": "Loan amount (EAD)",
+}
 
 
 def compute_global_explanations(
@@ -50,9 +68,62 @@ def compute_global_explanations(
     return pd.DataFrame(rows).sort_values("importance_mean", ascending=False).reset_index(drop=True)
 
 
-def explain_single_application(row: dict, predicted_pd: float) -> list[str]:
-    """Pattern 29 (Local Explainability): human-readable top risk drivers for an applicant."""
-    reasons: list[str] = []
+def explain_single_application(
+    row: dict,
+    predicted_pd: float,
+    model: Pipeline | None = None,
+) -> list[str]:
+    """Pattern 29 (Local Explainability): model-driven leave-one-out PD attributions.
+
+    When `model` is provided, computes exact marginal delta-PD by perturbing each key feature
+    to its portfolio baseline in a single vectorized call. Falls back to domain rules if
+    `model` is omitted.
+    """
+    is_legacy_v1 = row.get("open_banking_cashflow_ratio") is None or pd.isna(
+        row.get("open_banking_cashflow_ratio")
+    )
+
+    if model is not None:
+        features = list(_LOCAL_XAI_BASELINE.keys())
+        perturbed_rows = []
+        for feat in features:
+            clone = dict(row)
+            clone[feat] = _LOCAL_XAI_BASELINE[feat]
+            perturbed_rows.append(clone)
+        base_pds = model.predict_proba(pd.DataFrame(perturbed_rows))[:, 1]
+        deltas = [
+            (feat, float(predicted_pd - base_pd))
+            for feat, base_pd in zip(features, base_pds, strict=True)
+        ]
+        deltas.sort(key=lambda item: abs(item[1]), reverse=True)
+
+        reasons: list[str] = []
+        for feat, delta in deltas:
+            if abs(delta) < 0.002:
+                continue
+            direction = "increases" if delta > 0 else "reduces"
+            val = row.get(feat)
+            val_str = (
+                "bridged v1 proxy"
+                if (feat == "open_banking_cashflow_ratio" and is_legacy_v1)
+                else f"{val}"
+            )
+            reasons.append(
+                f"{_LOCAL_XAI_LABELS[feat]} ({val_str}) {direction} PD by {delta * 100:+.1f} pp"
+            )
+            if len(reasons) == 3:
+                break
+        if is_legacy_v1 and len(reasons) < 3:
+            reasons.append(
+                "Legacy v1 schema bridged via deterministic DTI cashflow proxy (Pattern 23)"
+            )
+        if not reasons:
+            reasons.append(
+                f"Profile aligned with portfolio baseline (calibrated PD={predicted_pd:.2%})"
+            )
+        return reasons[:3]
+
+    reasons = []
     if float(row["credit_score"]) < 620:
         reasons.append(f"Low credit score ({int(row['credit_score'])}) increases default risk")
     elif float(row["credit_score"]) >= 720:
@@ -62,10 +133,12 @@ def explain_single_application(row: dict, predicted_pd: float) -> list[str]:
         reasons.append(f"Elevated debt-to-income ratio ({float(row['dti_ratio']):.2f})")
     if int(row["delinquencies_2y"]) >= 1:
         reasons.append(f"Recent delinquencies ({int(row['delinquencies_2y'])} in last 2y)")
-    if row.get("open_banking_cashflow_ratio") is None or pd.isna(row.get("open_banking_cashflow_ratio")):
+    if is_legacy_v1:
         reasons.append("Legacy v1 schema bridged via deterministic DTI cashflow proxy (Pattern 23)")
     elif float(row["open_banking_cashflow_ratio"]) < 0.70:
-        reasons.append(f"Tight open-banking cashflow ratio ({float(row['open_banking_cashflow_ratio']):.2f})")
+        reasons.append(
+            f"Tight open-banking cashflow ratio ({float(row['open_banking_cashflow_ratio']):.2f})"
+        )
 
     if not reasons:
         reasons.append(f"Balanced borrower risk profile (calibrated PD={predicted_pd:.2%})")
@@ -95,7 +168,16 @@ def audit_fairness_slices(
             # Equal Opportunity (TPR on creditworthy borrowers: P(Funded | Good))
             tpr_good = float(sub.loc[good_mask, "funded"].mean()) if good_mask.any() else 0.0
             fpr_bad = float(sub.loc[bad_mask, "funded"].mean()) if bad_mask.any() else 0.0
-            grp_stats.append((str(val), len(sub), approval_rate, tpr_good, fpr_bad, float(sub["predicted_pd"].mean())))
+            grp_stats.append(
+                (
+                    str(val),
+                    len(sub),
+                    approval_rate,
+                    tpr_good,
+                    fpr_bad,
+                    float(sub["predicted_pd"].mean()),
+                )
+            )
 
         max_appr = max(g[2] for g in grp_stats) if grp_stats else 1.0
         for val, n, appr, tpr, fpr, mean_pd in grp_stats:
@@ -208,7 +290,7 @@ def write_run_manifest(
 
     manifest = {
         "service": "ml-design-patterns-credit-risk",
-        "model_version": "v1.0.0-champion",
+        "model_version": MODEL_VERSION,
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "economics": asdict(econ),
         "validation_metrics": val_metrics,
@@ -218,3 +300,10 @@ def write_run_manifest(
     out = processed_dir / "run_manifest.json"
     out.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return out
+
+
+def load_run_manifest(manifest_path: Path) -> dict:
+    """Load Pattern 27 run manifest metadata if available."""
+    if not manifest_path.exists():
+        return {"model_version": MODEL_VERSION, "artifacts": {}}
+    return json.loads(manifest_path.read_text(encoding="utf-8"))

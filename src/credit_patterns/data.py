@@ -44,8 +44,12 @@ def generate_credit_dataset(
 
     score_mean = 655.0 if drift_shift else 685.0
     credit_score = np.clip(rng.normal(score_mean, 72.0, size=n_samples), 420, 850).round(0)
-    annual_income = np.clip(rng.lognormal(mean=10.95, sigma=0.45, size=n_samples), 18_000, 320_000).round(2)
-    loan_amount = np.clip(annual_income * rng.uniform(0.12, 0.55, size=n_samples), 2_000, 90_000).round(2)
+    annual_income = np.clip(
+        rng.lognormal(mean=10.95, sigma=0.45, size=n_samples), 18_000, 320_000
+    ).round(2)
+    loan_amount = np.clip(
+        annual_income * rng.uniform(0.12, 0.55, size=n_samples), 2_000, 90_000
+    ).round(2)
     dti_shift = 0.06 if drift_shift else 0.0
     dti_ratio = np.clip(rng.beta(2.6, 5.2, size=n_samples) + dti_shift, 0.05, 0.85).round(3)
     delinquencies = rng.poisson(lam=0.55 if drift_shift else 0.35, size=n_samples)
@@ -61,8 +65,14 @@ def generate_credit_dataset(
     merchant_industry = rng.choice(industries, size=n_samples)
     zip_code = rng.choice(zips, size=n_samples)
 
-    age_group = rng.choice(["18-29", "30-44", "45-59", "60+"], size=n_samples, p=[0.22, 0.38, 0.27, 0.13])
-    region = rng.choice(["Metro-North", "Metro-South", "Central", "Coastal"], size=n_samples, p=[0.32, 0.28, 0.22, 0.18])
+    age_group = rng.choice(
+        ["18-29", "30-44", "45-59", "60+"], size=n_samples, p=[0.22, 0.38, 0.27, 0.13]
+    )
+    region = rng.choice(
+        ["Metro-North", "Metro-South", "Central", "Coastal"],
+        size=n_samples,
+        p=[0.32, 0.28, 0.22, 0.18],
+    )
 
     # New v2 feature (missing in ~25% legacy v1 records -> Pattern 23 Bridged Schema)
     cashflow_ratio = np.clip(
@@ -72,7 +82,9 @@ def generate_credit_dataset(
     cashflow_with_legacy = np.where(legacy_mask, np.nan, cashflow_ratio)
 
     # Structural default probability (~11-13% baseline) with realistic nonlinear interactions
-    emp_risk = np.where(employment_type == "Part-Time", 0.55, np.where(employment_type == "Contractor", 0.25, 0.0))
+    emp_risk = np.where(
+        employment_type == "Part-Time", 0.55, np.where(employment_type == "Contractor", 0.25, 0.0)
+    )
     ind_risk = np.array([0.35 if int(x.split("-")[1]) % 9 == 0 else 0.0 for x in merchant_industry])
     cross_risk = np.where((dti_ratio > 0.42) & (employment_type == "Self-Employed"), 0.55, 0.0)
 
@@ -122,6 +134,12 @@ def validate_credit_contract(df: pd.DataFrame, require_target: bool = False) -> 
         raise ValueError("Credit dataset must not be empty")
     if (df["loan_amount_usd"] <= 0).any() or (df["annual_income_usd"] <= 0).any():
         raise ValueError("loan_amount_usd and annual_income_usd must be > 0")
+    if ((df["credit_score"] < 300) | (df["credit_score"] > 850)).any():
+        raise ValueError("credit_score must be within [300, 850]")
+    if ((df["dti_ratio"] < 0) | (df["dti_ratio"] > 2.0)).any():
+        raise ValueError("dti_ratio must be within [0.0, 2.0]")
+    if (df["delinquencies_2y"] < 0).any():
+        raise ValueError("delinquencies_2y must be >= 0")
 
 
 def apply_bridged_schema(df: pd.DataFrame) -> pd.DataFrame:

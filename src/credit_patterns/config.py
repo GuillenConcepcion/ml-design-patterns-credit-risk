@@ -12,6 +12,7 @@ REPORTS_FIGURES_DIR = PROJECT_ROOT / "reports" / "figures"
 REPORTS_DASHBOARD_DIR = PROJECT_ROOT / "reports" / "dashboard"
 
 RANDOM_STATE = 42
+MODEL_VERSION = "v1.1.0-champion"
 
 
 @dataclass(frozen=True)
@@ -31,21 +32,86 @@ DEFAULT_ECONOMICS = CreditEconomics()
 PATTERN_CATALOG: tuple[dict[str, str], ...] = (
     {"id": "P1", "name": "Hashed Feature", "cat": "Data Representation", "module": "features.py"},
     {"id": "P3", "name": "Feature Cross", "cat": "Data Representation", "module": "features.py"},
-    {"id": "P5", "name": "Reframing (PD -> Expected Loss)", "cat": "Problem Representation", "module": "modeling.py"},
-    {"id": "P7", "name": "Ensembles (Stacking)", "cat": "Problem Representation", "module": "modeling.py"},
-    {"id": "P8", "name": "Cascade (PD -> Triage)", "cat": "Problem Representation", "module": "modeling.py"},
-    {"id": "P9", "name": "Neutral Class (Manual Review)", "cat": "Problem Representation", "module": "modeling.py"},
-    {"id": "P10", "name": "Rebalancing + Calibration", "cat": "Problem Representation", "module": "modeling.py"},
-    {"id": "P16", "name": "Stateless Serving Function", "cat": "Resilient Serving", "module": "api.py"},
+    {
+        "id": "P5",
+        "name": "Reframing (PD -> Expected Loss)",
+        "cat": "Problem Representation",
+        "module": "modeling.py",
+    },
+    {
+        "id": "P7",
+        "name": "Ensembles (Stacking)",
+        "cat": "Problem Representation",
+        "module": "modeling.py",
+    },
+    {
+        "id": "P8",
+        "name": "Cascade (PD -> Triage)",
+        "cat": "Problem Representation",
+        "module": "modeling.py",
+    },
+    {
+        "id": "P9",
+        "name": "Neutral Class (Manual Review)",
+        "cat": "Problem Representation",
+        "module": "modeling.py",
+    },
+    {
+        "id": "P10",
+        "name": "Rebalancing + Calibration",
+        "cat": "Problem Representation",
+        "module": "modeling.py",
+    },
+    {
+        "id": "P16",
+        "name": "Stateless Serving Function",
+        "cat": "Resilient Serving",
+        "module": "api.py",
+    },
     {"id": "P17", "name": "Batch Serving", "cat": "Resilient Serving", "module": "cli.py"},
-    {"id": "P18", "name": "Continued Model Evaluation (Drift)", "cat": "Resilient Serving", "module": "governance.py"},
+    {
+        "id": "P18",
+        "name": "Continued Model Evaluation (Drift)",
+        "cat": "Resilient Serving",
+        "module": "governance.py",
+    },
     {"id": "P20", "name": "Keyed Predictions", "cat": "Resilient Serving", "module": "api.py"},
-    {"id": "P21", "name": "Transform (Zero Skew Pipeline)", "cat": "Reproducibility", "module": "features.py"},
-    {"id": "P22", "name": "Repeatable Splitting (Entity Hash)", "cat": "Reproducibility", "module": "data.py"},
-    {"id": "P23", "name": "Bridged Schema (v1 -> v2)", "cat": "Reproducibility", "module": "data.py"},
+    {
+        "id": "P21",
+        "name": "Transform (Zero Skew Pipeline)",
+        "cat": "Reproducibility",
+        "module": "features.py",
+    },
+    {
+        "id": "P22",
+        "name": "Repeatable Splitting (Entity Hash)",
+        "cat": "Reproducibility",
+        "module": "data.py",
+    },
+    {
+        "id": "P23",
+        "name": "Bridged Schema (v1 -> v2)",
+        "cat": "Reproducibility",
+        "module": "data.py",
+    },
     {"id": "P25", "name": "Workflow Pipeline", "cat": "Reproducibility", "module": "cli.py"},
-    {"id": "P27", "name": "Model Versioning (SHA-256 Manifest)", "cat": "Reproducibility", "module": "governance.py"},
+    {
+        "id": "P27",
+        "name": "Model Versioning (SHA-256 Manifest)",
+        "cat": "Reproducibility",
+        "module": "governance.py",
+    },
     {"id": "P28", "name": "Heuristic Benchmark", "cat": "Responsible AI", "module": "modeling.py"},
-    {"id": "P29", "name": "Explainable Predictions", "cat": "Responsible AI", "module": "governance.py"},
-    {"id": "P30", "name": "Fairness Lens (Slice Audit)", "cat": "Responsible AI", "module": "governance.py"},
+    {
+        "id": "P29",
+        "name": "Explainable Predictions",
+        "cat": "Responsible AI",
+        "module": "governance.py",
+    },
+    {
+        "id": "P30",
+        "name": "Fairness Lens (Slice Audit)",
+        "cat": "Responsible AI",
+        "module": "governance.py",
+    },
 )

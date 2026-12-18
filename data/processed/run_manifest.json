@@ -1,7 +1,7 @@
 {
   "service": "ml-design-patterns-credit-risk",
-  "model_version": "v1.0.0-champion",
-  "generated_at_utc": "2026-12-17T16:33:34.412955+00:00",
+  "model_version": "v1.1.0-champion",
+  "generated_at_utc": "2026-12-17T19:35:26.637149+00:00",
   "economics": {
     "net_interest_margin_rate": 0.14,
     "loss_given_default": 0.65,
@@ -11,14 +11,15 @@
     "triage_decline_min_pd": 0.28
   },
   "validation_metrics": {
-    "val_roc_auc": 0.7801,
-    "val_pr_auc": 0.454,
-    "val_brier_score": 0.1125,
+    "val_roc_auc": 0.7766,
+    "val_pr_auc": 0.4514,
+    "val_brier_score": 0.1136,
     "heuristic_val_roc_auc": 0.7529,
-    "heuristic_val_pr_auc": 0.4112
+    "heuristic_val_pr_auc": 0.4112,
+    "heuristic_val_brier_score": 0.1229
   },
   "drift_gate": {
-    "predicted_pd_psi": 0.3553,
+    "predicted_pd_psi": 0.3496,
     "n_critical_features": 2,
     "retrain_triggered": true
   },
@@ -29,23 +30,23 @@
     },
     "drift_monitor.csv": {
       "bytes": 251,
-      "sha256": "1cc707e55f57cb661e0454fe6710b529e14aad53f872fa9ef776ea595f14c031"
+      "sha256": "d1bc079d4c228499dccc23487b0866b334624250803c9af6aae8c1614b28fb37"
     },
     "fairness_audit.csv": {
       "bytes": 607,
-      "sha256": "dd05a502d5d9513a28b187a32be13049c9ee43cb13787901961023b9c1aafe77"
+      "sha256": "4bf88d4e094c07792e12cb4af074c031b914ef4d3acd838b7a20eb6aae21cf64"
     },
     "global_explanations.csv": {
-      "bytes": 383,
-      "sha256": "172163594eeb1934c14eb992a31c46c6c1bf60360cac707e952edf524d0b8538"
+      "bytes": 378,
+      "sha256": "f150b227e1a55eb6c53e97d70c0ba432b77463be1ac6f0da0d18f3a9fdc38fe7"
     },
     "policy_benchmark.csv": {
-      "bytes": 448,
-      "sha256": "0a4c98da101c4487726261826bc24838b69a54cb57bc667343d2dde09209de86"
+      "bytes": 449,
+      "sha256": "e413dc9bcb3c1a4ec37bb9a6225873ab3460275e5719ffaad125116486f28e30"
     },
     "models/credit_champion_pipeline.joblib": {
-      "bytes": 3435911,
-      "sha256": "08bbb5443d415f456c83489eed719fa51ca7e9b283cad0a45239a0b8a82bc692"
+      "bytes": 1060087,
+      "sha256": "51bad24f037bf6bffbe8e590b30907b37a463337bc9f198204da941ae8557c2b"
     }
   }
 }

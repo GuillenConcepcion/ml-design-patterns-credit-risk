@@ -6,17 +6,17 @@
 
 [![Python](https://img.shields.io/badge/Python-3.12%2B-3776ab?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
 [![uv](https://img.shields.io/badge/Managed_with-uv-10b981?style=for-the-badge)](pyproject.toml)
-[![ML Design Patterns](https://img.shields.io/badge/ML_Design_Patterns-15%2B_Implemented-0ea5e9?style=for-the-badge)](docs/RECRUITER_AND_DS_STRATEGY.md)
+[![ML Design Patterns](https://img.shields.io/badge/ML_Design_Patterns-19_Implemented-0ea5e9?style=for-the-badge)](docs/RECRUITER_AND_DS_STRATEGY.md)
 [![License: All Rights Reserved](https://img.shields.io/badge/License-All_Rights_Reserved-f59e0b?style=for-the-badge)](LICENSE)
 
-> **De los Patrones de Diseño ML a Producción Real** — Proyecto integral de autoaprendizaje y portafolio que implementa **15+ Machine Learning Design Patterns** (*Lakshmanan, Robinson & Munn, O'Reilly 2020*) sobre un motor de **Riesgo Crediticio y Triaje de Préstamos en 3 Vías**, con FastAPI, Fairness Lens, Drift PSI, trazabilidad SHA-256 y CI automatizado.
+> **De los Patrones de Diseño ML a Producción Real** — Proyecto integral de autoaprendizaje y portafolio que implementa **19 Machine Learning Design Patterns** (*Lakshmanan, Robinson & Munn, O'Reilly 2020*) sobre un motor de **Riesgo Crediticio y Triaje de Préstamos en 3 Vías**, con FastAPI (`/health`, `/ready`, `/v1/score`, `/v1/score-batch`), XAI local ligada al modelo, Fairness Lens, Drift PSI, trazabilidad SHA-256 y CI automatizado.
 >
 > **¿Eres Reclutador / Hiring Manager o Data Scientist?**  
 > 👉 Revisa la [**Estrategia de Alto Impacto (30s / 5 min + 6 Q&A Técnicos)**](docs/RECRUITER_AND_DS_STRATEGY.md) · Abre el [**Notebook Raíz (`00_`)**](notebooks/00_business_case_eda_patrones_y_simulacion.ipynb) · Explora el [**Cockpit HTML**](docs/index.html).
 
 ---
 
-## 1. Arquitectura de los 15+ Patrones Implementados
+## 1. Arquitectura de los 19 Patrones Implementados
 
 ```mermaid
 flowchart LR
@@ -31,13 +31,14 @@ flowchart LR
 
 | Política Evaluada | Approve % | Neutral Review % | Decline % | ROC-AUC | PR-AUC | P&L Portafolio (USD) | Incremental vs. Heurística |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1. Heuristic Benchmark (P28 · Binary)** | 49.9% | 0.0% | 50.1% | 0.7993 | 0.5141 | \$694,604.84 | \$0.00 |
-| **2. Stacking Ensemble (P7/P10 · Binary)** | 75.6% | 0.0% | 24.4% | 0.8145 | 0.4907 | \$820,027.31 | **+\$125,422.47 (+18.1%)** |
-| **3. Stacking + 3-Way Triage (P5/P8/P9 Neutral)** | **58.6%** | **25.8%** | **15.6%** | **0.8145** | **0.4907** | **\$959,359.23** | **+\$264,754.39 (+38.1%)** |
+| **1. Heuristic Benchmark (P28 · Binary)** | 45.1% | 0.0% | 54.9% | 0.7993 | 0.5141 | \$652,839.21 | \$0.00 |
+| **2. Stacking Ensemble (P7/P10 · Binary)** | 67.9% | 0.0% | 32.1% | 0.8214 | 0.5208 | \$789,626.03 | **+\$136,786.82 (+21.0%)** |
+| **3. Stacking + 3-Way Triage (P5/P8/P9 Neutral)** | **54.2%** | **26.8%** | **19.0%** | **0.8214** | **0.5208** | **\$1,002,418.62** | **+\$349,579.41 (+53.5%)** |
 
 > **Hallazgos clave:**
-> * **Patrón Neutral Class (`P9`) + Reframing (`P5`):** derivar el `25.8%` intermedio a revisión manual genera **`+\$139,331.92`** adicionales sobre el mismo modelo binario.
-> * **Continued Model Evaluation (`P18`):** ante un lote con shock macroeconómico simulado, el monitor detecta **`PSI = 0.3553`** (`>= 0.25`) en `predicted_pd` y activa automáticamente `retrain_triggered = true`.
+> * **Superación integral del Benchmark (`P28`):** el Stacking regularizado con calibración Platt en validación supera a la heurística tanto en **`ROC-AUC` (`0.8214` vs. `0.7993`)** como en **`PR-AUC` (`0.5208` vs. `0.5141`)** y **P&L**.
+> * **Patrón Neutral Class (`P9`) + Reframing por Valor Esperado (`P5`):** combinar *Straight-Through Processing* (`54.2%`) con derivación a revisión manual por valor esperado (`26.8%`) genera **`+\$212,792.59` (+26.9%)** adicionales sobre el mismo modelo binario y reduce la tasa de mora financiada de `7.36%` a **`6.23%`**.
+> * **Continued Model Evaluation (`P18`):** ante un lote con shock macroeconómico simulado, el monitor detecta **`PSI = 0.3496`** (`>= 0.25`) en `predicted_pd` y activa automáticamente `retrain_triggered = true`.
 
 <p align="center">
   <img src="reports/media/project_demo_preview.gif" alt="Demo animada ML Design Patterns Credit Risk" width="88%" />
@@ -87,13 +88,17 @@ ml-design-patterns-credit-risk/
 uv sync
 
 # 2. Ejecutar pipeline completo (P1..P30 -> modelo -> auditorías -> manifest SHA-256 -> Cockpit HTML)
-uv run python -m credit_patterns.cli
+uv run python -m credit_patterns.cli train
 
-# 3. Validar linter y pruebas con cobertura
+# 2b. Ejecutar Batch Serving offline (Pattern 17) sobre un CSV de solicitudes
+uv run python -m credit_patterns.cli score-batch --input data/processed/credit_applications.csv --output data/processed/batch_decisions.csv
+
+# 3. Validar linter, formato y pruebas con cobertura
 uv run ruff check src tests
+uv run ruff format --check src tests
 uv run pytest -v --cov=credit_patterns --cov-fail-under=80
 
-# 4. Levantar API REST FastAPI (/health, /dashboard, /v1/score, /v1/score-batch)
+# 4. Levantar API REST FastAPI (/health, /ready, /dashboard, /v1/score, /v1/score-batch)
 uv run uvicorn credit_patterns.api:app --host 0.0.0.0 --port 8000
 ```
 

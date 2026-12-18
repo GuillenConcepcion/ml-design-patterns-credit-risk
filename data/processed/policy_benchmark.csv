@@ -1,4 +1,4 @@
 policy,n_applications,approve_pct,neutral_review_pct,decline_pct,default_rate_funded_pct,roc_auc,pr_auc,realized_portfolio_pnl_usd,pnl_per_application_usd
-1. Heuristic Benchmark (P28 · Binary),720,49.9,0.0,50.1,4.74,0.7993,0.5141,694604.84,964.73
-2. Stacking Ensemble (P7/P10 · Binary),720,75.6,0.0,24.4,7.72,0.8145,0.4907,820027.31,1138.93
-3. Stacking + 3-Way Triage (P5/P8/P9 Neutral),720,58.6,25.8,15.6,9.7,0.8145,0.4907,959359.23,1332.44
+1. Heuristic Benchmark (P28 · Binary),720,45.1,0.0,54.9,4.62,0.7993,0.5141,652839.21,906.72
+2. Stacking Ensemble (P7/P10 · Binary),720,67.9,0.0,32.1,7.36,0.8214,0.5208,789626.03,1096.7
+3. Stacking + 3-Way Triage (P5/P8/P9 Neutral),720,54.2,26.8,19.0,6.23,0.8214,0.5208,1002418.62,1392.25

@@ -11,5 +11,6 @@ images/
 tests/
 data/
 reports/figures/
+reports/media/
 .env
 .env.*
