@@ -16,6 +16,7 @@ from .governance import (
     audit_fairness_slices,
     compute_global_explanations,
     evaluate_production_drift,
+    load_run_manifest,
     write_run_manifest,
 )
 from .modeling import (
@@ -24,6 +25,7 @@ from .modeling import (
     heuristic_benchmark_pd,
     train_rebalanced_stacking_model,
 )
+from .registry import promote_challenger_if_better, register_model_version
 
 
 def run_pipeline(
@@ -136,6 +138,45 @@ def run_batch_scoring(
     }
 
 
+def run_auto_retrain_gate(
+    processed_dir: Path = DATA_PROCESSED_DIR,
+    models_dir: Path = MODELS_DIR,
+    challenger_version: str = "v1.2.0-challenger",
+    n_samples: int = 5000,
+    force: bool = False,
+) -> dict:
+    """Phase 4 · Automatic retrain & registry promotion gate triggered by Pattern 18 drift."""
+    manifest = load_run_manifest(processed_dir / "run_manifest.json")
+    drift_triggered = bool(manifest.get("drift_gate", {}).get("retrain_triggered", False))
+    if not drift_triggered and not force:
+        return {
+            "status": "skipped",
+            "reason": "drift_gate.retrain_triggered is False (use --force to override)",
+        }
+
+    result = run_pipeline(
+        n_samples=n_samples,
+        processed_dir=processed_dir,
+        models_dir=models_dir,
+        sync_github_pages=False,
+    )
+    model_path = models_dir / "credit_champion_pipeline.joblib"
+    register_model_version(
+        model_path=model_path,
+        version=challenger_version,
+        val_metrics=result["val_metrics"],
+        models_dir=models_dir,
+        stage="staging",
+    )
+    promo = promote_challenger_if_better(challenger_version, models_dir=models_dir)
+    return {
+        "status": "retrained",
+        "drift_triggered": drift_triggered,
+        "forced": force,
+        "promotion": promo,
+    }
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="ML Design Patterns Credit Risk Pipeline CLI")
     parser.add_argument(
@@ -148,7 +189,10 @@ def main(argv: list[str] | None = None) -> None:
 
     train_p = subparsers.add_parser("train", help="Run full P25 training & governance pipeline")
     train_p.add_argument(
-        "--samples", type=int, default=5000, help="Number of synthetic applications"
+        "--samples",
+        type=int,
+        default=argparse.SUPPRESS,
+        help="Number of synthetic applications",
     )
 
     batch_p = subparsers.add_parser("score-batch", help="Run P17 offline batch scoring on a CSV")
@@ -163,9 +207,23 @@ def main(argv: list[str] | None = None) -> None:
         help="Path to serialized champion pipeline",
     )
 
+    retrain_p = subparsers.add_parser(
+        "auto-retrain",
+        help="Trigger retrain & registry promotion gate when drift PSI >= 0.25",
+    )
+    retrain_p.add_argument("--challenger-version", type=str, default="v1.2.0-challenger")
+    retrain_p.add_argument("--samples", type=int, default=argparse.SUPPRESS)
+    retrain_p.add_argument("--force", action="store_true")
+
     args = parser.parse_args(argv)
     if args.command == "score-batch":
         res = run_batch_scoring(args.input, args.output, model_path=args.model)
+    elif args.command == "auto-retrain":
+        res = run_auto_retrain_gate(
+            challenger_version=args.challenger_version,
+            n_samples=args.samples,
+            force=args.force,
+        )
     else:
         res = run_pipeline(n_samples=args.samples)
     print(json.dumps(res, indent=2))

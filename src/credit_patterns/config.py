@@ -27,7 +27,26 @@ class CreditEconomics:
     triage_decline_min_pd: float = 0.28  # Auto-Decline above this calibrated PD (middle = Neutral)
 
 
+@dataclass(frozen=True)
+class DataContractBounds:
+    """Single source of truth for feature validation bounds shared by CLI contract and FastAPI."""
+
+    credit_score_min: float = 300.0
+    credit_score_max: float = 850.0
+    annual_income_min_usd: float = 1_000.0
+    annual_income_max_usd: float = 5_000_000.0
+    loan_amount_min_usd: float = 500.0
+    loan_amount_max_usd: float = 500_000.0
+    dti_min: float = 0.0
+    dti_max: float = 1.5
+    delinquencies_min: int = 0
+    delinquencies_max: int = 20
+    cashflow_min: float = 0.05
+    cashflow_max: float = 5.0
+
+
 DEFAULT_ECONOMICS = CreditEconomics()
+DEFAULT_BOUNDS = DataContractBounds()
 
 PATTERN_CATALOG: tuple[dict[str, str], ...] = (
     {"id": "P1", "name": "Hashed Feature", "cat": "Data Representation", "module": "features.py"},

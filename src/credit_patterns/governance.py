@@ -68,6 +68,82 @@ def compute_global_explanations(
     return pd.DataFrame(rows).sort_values("importance_mean", ascending=False).reset_index(drop=True)
 
 
+def _format_model_reasons(
+    row: dict,
+    predicted_pd: float,
+    features: list[str],
+    base_pds: np.ndarray,
+) -> list[str]:
+    is_legacy_v1 = row.get("open_banking_cashflow_ratio") is None or pd.isna(
+        row.get("open_banking_cashflow_ratio")
+    )
+    deltas = [
+        (feat, float(predicted_pd - base_pd))
+        for feat, base_pd in zip(features, base_pds, strict=True)
+    ]
+    deltas.sort(key=lambda item: abs(item[1]), reverse=True)
+
+    reasons: list[str] = []
+    for feat, delta in deltas:
+        if abs(delta) < 0.002:
+            continue
+        direction = "increases" if delta > 0 else "reduces"
+        val = row.get(feat)
+        val_str = (
+            "bridged v1 proxy"
+            if (feat == "open_banking_cashflow_ratio" and is_legacy_v1)
+            else f"{val}"
+        )
+        reasons.append(
+            f"{_LOCAL_XAI_LABELS[feat]} ({val_str}) {direction} PD by {delta * 100:+.1f} pp"
+        )
+        if len(reasons) == 3:
+            break
+    if is_legacy_v1 and len(reasons) < 3:
+        reasons.append("Legacy v1 schema bridged via deterministic DTI cashflow proxy (Pattern 23)")
+    if not reasons:
+        reasons.append(
+            f"Profile aligned with portfolio baseline (calibrated PD={predicted_pd:.2%})"
+        )
+    return reasons[:3]
+
+
+def explain_applications_batch(
+    rows: list[dict],
+    predicted_pds: np.ndarray | list[float],
+    model: Pipeline | None = None,
+) -> list[list[str]]:
+    """Pattern 29 (Local Explainability): vectorized batch leave-one-out PD attributions.
+
+    Executes a single `model.predict_proba` call across all `(n_rows * n_features)` perturbations
+    instead of one inference call per application.
+    """
+    if not rows:
+        return []
+    preds = np.asarray(predicted_pds, dtype=float)
+    if model is None:
+        return [
+            explain_single_application(row, float(p), model=None)
+            for row, p in zip(rows, preds, strict=True)
+        ]
+
+    features = list(_LOCAL_XAI_BASELINE.keys())
+    n_feat = len(features)
+    perturbed_rows: list[dict] = []
+    for row in rows:
+        for feat in features:
+            clone = dict(row)
+            clone[feat] = _LOCAL_XAI_BASELINE[feat]
+            perturbed_rows.append(clone)
+
+    all_base_pds = model.predict_proba(pd.DataFrame(perturbed_rows))[:, 1]
+    explanations: list[list[str]] = []
+    for idx, (row, pred_pd) in enumerate(zip(rows, preds, strict=True)):
+        slice_pds = all_base_pds[idx * n_feat : (idx + 1) * n_feat]
+        explanations.append(_format_model_reasons(row, float(pred_pd), features, slice_pds))
+    return explanations
+
+
 def explain_single_application(
     row: dict,
     predicted_pd: float,
@@ -84,44 +160,7 @@ def explain_single_application(
     )
 
     if model is not None:
-        features = list(_LOCAL_XAI_BASELINE.keys())
-        perturbed_rows = []
-        for feat in features:
-            clone = dict(row)
-            clone[feat] = _LOCAL_XAI_BASELINE[feat]
-            perturbed_rows.append(clone)
-        base_pds = model.predict_proba(pd.DataFrame(perturbed_rows))[:, 1]
-        deltas = [
-            (feat, float(predicted_pd - base_pd))
-            for feat, base_pd in zip(features, base_pds, strict=True)
-        ]
-        deltas.sort(key=lambda item: abs(item[1]), reverse=True)
-
-        reasons: list[str] = []
-        for feat, delta in deltas:
-            if abs(delta) < 0.002:
-                continue
-            direction = "increases" if delta > 0 else "reduces"
-            val = row.get(feat)
-            val_str = (
-                "bridged v1 proxy"
-                if (feat == "open_banking_cashflow_ratio" and is_legacy_v1)
-                else f"{val}"
-            )
-            reasons.append(
-                f"{_LOCAL_XAI_LABELS[feat]} ({val_str}) {direction} PD by {delta * 100:+.1f} pp"
-            )
-            if len(reasons) == 3:
-                break
-        if is_legacy_v1 and len(reasons) < 3:
-            reasons.append(
-                "Legacy v1 schema bridged via deterministic DTI cashflow proxy (Pattern 23)"
-            )
-        if not reasons:
-            reasons.append(
-                f"Profile aligned with portfolio baseline (calibrated PD={predicted_pd:.2%})"
-            )
-        return reasons[:3]
+        return explain_applications_batch([row], [predicted_pd], model=model)[0]
 
     reasons = []
     if float(row["credit_score"]) < 620:
@@ -222,7 +261,14 @@ def evaluate_production_drift(
     prod_pd: np.ndarray,
 ) -> tuple[pd.DataFrame, dict[str, bool | float | int]]:
     """Pattern 18 (Continued Model Evaluation): PSI + KS 2-sample drift monitoring & retrain gate."""
-    monitor_cols = ["credit_score", "dti_ratio", "annual_income_usd", "loan_amount_usd"]
+    monitor_cols = [
+        "credit_score",
+        "dti_ratio",
+        "annual_income_usd",
+        "loan_amount_usd",
+        "delinquencies_2y",
+        "open_banking_cashflow_ratio",
+    ]
     rows = []
     for col in monitor_cols:
         psi_val = compute_psi(ref_df[col].to_numpy(), prod_df[col].to_numpy())
@@ -237,6 +283,21 @@ def evaluate_production_drift(
                 "status": status,
             }
         )
+
+    # Track schema v2 coverage shift (Pattern 23 legacy rate monitoring)
+    ref_v2 = ref_df["open_banking_cashflow_ratio"].notna().astype(float).to_numpy()
+    prod_v2 = prod_df["open_banking_cashflow_ratio"].notna().astype(float).to_numpy()
+    v2_delta = abs(float(prod_v2.mean() - ref_v2.mean()))
+    v2_status = "CRITICAL" if v2_delta >= 0.20 else ("WARNING" if v2_delta >= 0.10 else "STABLE")
+    rows.append(
+        {
+            "signal": "schema_v2_coverage_delta",
+            "psi": round(v2_delta, 4),
+            "ks_stat": round(v2_delta, 4),
+            "ks_pvalue": 1.0,
+            "status": v2_status,
+        }
+    )
 
     pd_psi = compute_psi(ref_pd, prod_pd)
     pd_ks, pd_p = stats.ks_2samp(ref_pd, prod_pd)
@@ -262,12 +323,16 @@ def evaluate_production_drift(
     return drift_df, summary
 
 
-def _sha256(path: Path) -> str:
+def compute_file_sha256(path: Path) -> str:
+    """Compute streaming SHA-256 hex digest for Pattern 27 integrity verification."""
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+_sha256 = compute_file_sha256
 
 
 def write_run_manifest(

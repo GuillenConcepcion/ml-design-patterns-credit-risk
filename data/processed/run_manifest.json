@@ -1,7 +1,7 @@
 {
   "service": "ml-design-patterns-credit-risk",
   "model_version": "v1.1.0-champion",
-  "generated_at_utc": "2026-12-17T19:35:26.637149+00:00",
+  "generated_at_utc": "2026-12-18T21:26:52.346020+00:00",
   "economics": {
     "net_interest_margin_rate": 0.14,
     "loss_given_default": 0.65,
@@ -46,7 +46,7 @@
     },
     "models/credit_champion_pipeline.joblib": {
       "bytes": 1060087,
-      "sha256": "51bad24f037bf6bffbe8e590b30907b37a463337bc9f198204da941ae8557c2b"
+      "sha256": "eae52fe476a3e24e2ade9b13afe95c919c7899cb96a47cc4d0ff498849f55f39"
     }
   }
 }

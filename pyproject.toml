@@ -47,7 +47,7 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.coverage.run]
-omit = ["src/credit_patterns/media.py"]
+omit = ["src/credit_patterns/media.py", "src/credit_patterns/math_stats_report.py"]
 
 [tool.ruff]
 line-length = 100

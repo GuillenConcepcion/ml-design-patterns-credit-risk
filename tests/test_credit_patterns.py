@@ -27,6 +27,7 @@ from credit_patterns.governance import (
     compute_global_explanations,
     compute_psi,
     evaluate_production_drift,
+    explain_applications_batch,
     explain_single_application,
     load_run_manifest,
     write_run_manifest,
@@ -67,6 +68,11 @@ def test_data_contract_bridged_schema_and_repeatable_split() -> None:
     bad_del.loc[0, "delinquencies_2y"] = -1
     with pytest.raises(ValueError, match="delinquencies_2y"):
         validate_credit_contract(bad_del)
+
+    bad_max_amt = df.copy()
+    bad_max_amt.loc[0, "loan_amount_usd"] = 1_000_000.0
+    with pytest.raises(ValueError, match="loan_amount_usd must be <="):
+        validate_credit_contract(bad_max_amt)
 
     # Pattern 23: Bridged Schema fills legacy v1 NaNs and sets indicator
     assert df["open_banking_cashflow_ratio"].isna().sum() > 0
@@ -113,6 +119,9 @@ def test_benchmark_ensemble_triage_xai_fairness_and_drift(tmp_path: Path) -> Non
     )
     assert set(triage_3way["decision"]).issubset({"APPROVE", "NEUTRAL_REVIEW", "DECLINE"})
     assert set(triage_bin["decision"]).issubset({"APPROVE", "DECLINE"})
+    declined = triage_3way.loc[triage_3way["decision"] == "DECLINE", "expected_net_profit_usd"]
+    if not declined.empty:
+        assert (declined == 0.0).all()
 
     pnl_neutral = evaluate_financial_portfolio(test_df, test_pd, "Neutral", use_neutral_class=True)
     pnl_binary = evaluate_financial_portfolio(test_df, test_pd, "Binary", use_neutral_class=False)
@@ -127,6 +136,12 @@ def test_benchmark_ensemble_triage_xai_fairness_and_drift(tmp_path: Path) -> Non
     sample_row = test_df.iloc[0].drop(labels=["default"]).to_dict()
     model_reasons = explain_single_application(sample_row, float(test_pd[0]), model=model)
     assert 1 <= len(model_reasons) <= 3
+    assert explain_applications_batch([], [], model=model) == []
+    batch_reasons = explain_applications_batch(
+        [sample_row, sample_row], [float(test_pd[0]), float(test_pd[0])], model=model
+    )
+    assert batch_reasons == [model_reasons, model_reasons]
+    assert len(explain_applications_batch([sample_row], [float(test_pd[0])], model=None)) == 1
 
     rule_reasons_risky = explain_single_application(
         {
@@ -159,7 +174,9 @@ def test_benchmark_ensemble_triage_xai_fairness_and_drift(tmp_path: Path) -> Non
     prod_df = generate_credit_dataset(n_samples=300, seed=999, drift_shift=True)
     prod_pd = model.predict_proba(prod_df)[:, 1]
     drift_df, drift_summary = evaluate_production_drift(test_df, prod_df, test_pd, prod_pd)
-    assert len(drift_df) == 5
+    assert len(drift_df) == 8
+    assert "delinquencies_2y" in set(drift_df["signal"])
+    assert "schema_v2_coverage_delta" in set(drift_df["signal"])
     assert drift_summary["predicted_pd_psi"] > 0.05
     assert compute_psi(np.linspace(0, 1, 100), np.linspace(0, 1, 100)) < 0.01
     assert compute_psi(np.ones(20), np.ones(20)) == 0.0
@@ -238,6 +255,26 @@ def test_fastapi_stateless_keyed_serving_readiness_and_dashboard(tmp_path: Path)
     assert missing_client.get("/ready").status_code == 503
     assert missing_client.get("/dashboard").status_code == 404
 
+    # Tampered model artifact -> SHA-256 integrity mismatch returns 503 on /ready
+    tampered_manifest = tmp_path / "tampered_manifest.json"
+    tampered_manifest.write_text(
+        manifest_path.read_text(encoding="utf-8").replace(
+            load_run_manifest(manifest_path)["artifacts"]["models/credit_champion_pipeline.joblib"][
+                "sha256"
+            ],
+            "0" * 64,
+        ),
+        encoding="utf-8",
+    )
+    tampered_client = TestClient(
+        create_app(
+            model_path=model_path,
+            manifest_path=tampered_manifest,
+            dashboard_path=dash_path,
+        )
+    )
+    assert tampered_client.get("/ready").status_code == 503
+
     # Full live client with lifespan preload
     dash = build_dashboard(output_path=dash_path, sync_github_pages=False)
     assert dash.exists()
@@ -250,10 +287,11 @@ def test_fastapi_stateless_keyed_serving_readiness_and_dashboard(tmp_path: Path)
             dashboard_path=dash_path,
         )
     ) as client:
-        h = client.get("/health")
+        h = client.get("/health", headers={"X-Request-ID": "req-test-123"})
         assert h.status_code == 200
         assert h.json()["model_loaded"] is True
         assert "X-Process-Time-Ms" in h.headers
+        assert h.headers["X-Request-ID"] == "req-test-123"
 
         rdy = client.get("/ready")
         assert rdy.status_code == 200

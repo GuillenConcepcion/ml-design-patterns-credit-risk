@@ -1,0 +1,54 @@
+{
+  "holdout_n": 720,
+  "holdout_default_rate": 0.1583,
+  "analytical_thresholds_median_ead": {
+    "ead_usd": 17768.69,
+    "p_binary_breakeven": 0.1772,
+    "p_approve_to_neutral": 0.12,
+    "p_approve_to_neutral_unconstrained": 0.0087,
+    "p_neutral_to_decline": 0.2763
+  },
+  "statistical_metrics": {
+    "champion": {
+      "roc_auc": 0.8214,
+      "roc_auc_95ci": [
+        0.7801,
+        0.8585
+      ],
+      "pr_auc": 0.5208,
+      "brier_score": 0.1044,
+      "log_loss": 0.3409,
+      "ece": 0.0223,
+      "ks_stat": 0.4726,
+      "hosmer_lemeshow": {
+        "hl_chi2": 13.6088,
+        "dof": 8,
+        "p_value": 0.0925
+      }
+    },
+    "heuristic": {
+      "roc_auc": 0.7993,
+      "pr_auc": 0.5141,
+      "brier_score": 0.1109,
+      "log_loss": 0.3675,
+      "ece": 0.075,
+      "ks_stat": 0.4448
+    }
+  },
+  "monte_carlo_pnl": {
+    "n_simulations": 2000,
+    "heuristic_mean_usd": 653827.81,
+    "binary_mean_usd": 792011.5,
+    "three_way_mean_usd": 1005341.2,
+    "three_way_p05_usd": 918053.13,
+    "three_way_p95_usd": 1088873.64,
+    "prob_3way_beats_heuristic": 1.0,
+    "prob_3way_beats_binary": 1.0,
+    "mean_delta_3way_vs_heuristic_usd": 351513.39
+  },
+  "figures": [
+    "reports/figures/math_01_expected_value_triage_frontier.png",
+    "reports/figures/math_02_calibration_roc_pr_ks.png",
+    "reports/figures/math_03_monte_carlo_pnl_sensitivity.png"
+  ]
+}

@@ -37,7 +37,7 @@ def train_rebalanced_stacking_model(
 ) -> tuple[Pipeline, dict[str, float]]:
     """Train Pattern 21 (Transform) + Pattern 10 (Rebalancing) + Pattern 7 (Stacking Ensemble).
 
-    - Base learners use `class_weight='balanced'` to handle ~12% minority default rate.
+    - Base learners use `class_weight='balanced'` to handle ~15.8% minority default rate.
     - Post-training Platt (sigmoid) calibration on the holdout validation split restores true
       prior probabilities without introducing isotonic step-function ties that hurt PR-AUC.
     """
@@ -151,12 +151,18 @@ def apply_three_way_triage(
     else:
         decisions = np.where(expected_approve_profit > 0.0, "APPROVE", "DECLINE")
 
+    chosen_expected_profit = np.select(
+        [decisions == "APPROVE", decisions == "NEUTRAL_REVIEW"],
+        [expected_approve_profit, expected_neutral_profit],
+        default=0.0,
+    )
+
     return pd.DataFrame(
         {
             "application_id": df["application_id"].to_numpy(),
             "predicted_pd": np.round(p, 4),
             "expected_loss_usd": np.round(expected_loss, 2),
-            "expected_net_profit_usd": np.round(expected_approve_profit, 2),
+            "expected_net_profit_usd": np.round(chosen_expected_profit, 2),
             "decision": decisions,
         }
     )

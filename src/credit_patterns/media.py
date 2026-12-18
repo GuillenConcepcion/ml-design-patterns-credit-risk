@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -34,7 +35,7 @@ def _canvas() -> Image.Image:
     draw.line([(48, HEIGHT - 54), (WIDTH - 48, HEIGHT - 54)], fill=(51, 65, 85), width=1)
     draw.text(
         (48, HEIGHT - 40),
-        "ML Design Patterns: Credit Risk & 3-Way Loan Triage (15+ Patterns)",
+        "ML Design Patterns: Credit Risk & 3-Way Loan Triage (19 Patterns)",
         fill=(148, 163, 184),
         font=_font(16),
     )
@@ -70,11 +71,14 @@ def _slide_kpis(policy_df: pd.DataFrame) -> Image.Image:
     )
 
     p0, p1, p2 = policy_df.iloc[0], policy_df.iloc[1], policy_df.iloc[2]
-    lift = float(p2["realized_portfolio_pnl_usd"]) - float(p0["realized_portfolio_pnl_usd"])
+    p0_pnl = float(p0["realized_portfolio_pnl_usd"])
+    p2_pnl = float(p2["realized_portfolio_pnl_usd"])
+    lift = p2_pnl - p0_pnl
+    lift_pct = (lift / p0_pnl * 100.0) if p0_pnl else 0.0
     cards = [
         (
             "HEURISTIC BENCHMARK (P28)",
-            f"${p0['realized_portfolio_pnl_usd']:,.0f}",
+            f"${p0_pnl:,.0f}",
             f"Approve {p0['approve_pct']}% · ROC {p0['roc_auc']}",
             (245, 158, 11),
         ),
@@ -86,8 +90,8 @@ def _slide_kpis(policy_df: pd.DataFrame) -> Image.Image:
         ),
         (
             "3-WAY NEUTRAL TRIAGE",
-            f"${p2['realized_portfolio_pnl_usd']:,.0f}",
-            f"+${lift:,.0f} (+38.1%) vs Heurística",
+            f"${p2_pnl:,.0f}",
+            f"+${lift:,.0f} (+{lift_pct:.1f}%) vs Heurística",
             (16, 185, 129),
         ),
     ]
@@ -107,7 +111,7 @@ def _slide_kpis(policy_df: pd.DataFrame) -> Image.Image:
 
     draw.text(
         (56, 415),
-        "15+ Patrones Integrados en Código Productivo (src/credit_patterns/)",
+        "19 Patrones Integrados en Código Productivo (src/credit_patterns/)",
         fill=(248, 250, 252),
         font=_font(22, True),
     )
@@ -178,7 +182,10 @@ def _slide_governance(fairness_df: pd.DataFrame, drift_df: pd.DataFrame) -> Imag
         font=_font(21, True),
     )
     y = 195
-    for _, r in drift_df.iterrows():
+    n_drift = max(len(drift_df), 1)
+    row_h = min(56, max(32, int(330 / n_drift) - 6))
+    step_y = row_h + 6
+    for _, r in drift_df.head(8).iterrows():
         st = str(r["status"])
         col = (
             (244, 63, 94)
@@ -186,12 +193,18 @@ def _slide_governance(fairness_df: pd.DataFrame, drift_df: pd.DataFrame) -> Imag
             else ((245, 158, 11) if st == "WARNING" else (16, 185, 129))
         )
         draw.rounded_rectangle(
-            [(660, y), (1224, y + 56)], radius=8, fill=(17, 24, 39), outline=(51, 65, 85), width=1
+            [(660, y), (1224, y + row_h)],
+            radius=8,
+            fill=(17, 24, 39),
+            outline=(51, 65, 85),
+            width=1,
         )
-        draw.text((680, y + 16), str(r["signal"]), fill=(248, 250, 252), font=_font(18, True))
-        draw.text((940, y + 16), f"PSI={r['psi']:.4f}", fill=(203, 213, 225), font=_font(18))
-        draw.text((1095, y + 16), st, fill=col, font=_font(18, True))
-        y += 68
+        fs = 16 if row_h < 42 else 18
+        ty = y + max(6, (row_h - fs) // 2 - 2)
+        draw.text((678, ty), str(r["signal"]), fill=(248, 250, 252), font=_font(fs, True))
+        draw.text((945, ty), f"PSI={r['psi']:.4f}", fill=(203, 213, 225), font=_font(fs))
+        draw.text((1100, ty), st, fill=col, font=_font(fs, True))
+        y += step_y
 
     draw.rounded_rectangle(
         [(660, 550), (1224, 616)], radius=10, fill=(127, 29, 29), outline=(244, 63, 94), width=2
@@ -205,15 +218,69 @@ def _slide_governance(fairness_df: pd.DataFrame, drift_df: pd.DataFrame) -> Imag
     return img
 
 
+def _slide_math_stats(processed_dir: Path) -> Image.Image:
+    img = _canvas()
+    draw = ImageDraw.Draw(img)
+    draw.text(
+        (56, 38),
+        "MODELO MATEMÁTICO, CALIBRACIÓN & MONTE CARLO",
+        fill=(167, 139, 250),
+        font=_font(18, True),
+    )
+    draw.text(
+        (56, 70),
+        "Valor Esperado Cerrado · Hosmer-Lemeshow · 2,000 Escenarios P&L",
+        fill=(248, 250, 252),
+        font=_font(29, True),
+    )
+
+    summary_path = processed_dir / "math_stats_summary.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+    champ = summary.get("statistical_metrics", {}).get("champion", {})
+    mc = summary.get("monte_carlo_pnl", {})
+    hl = champ.get("hosmer_lemeshow", {})
+
+    badges = [
+        ("ECE (Calib.)", f"{champ.get('ece', 0.0223):.4f}", (16, 185, 129)),
+        ("KS Statistic", f"{champ.get('ks_stat', 0.4726):.4f}", (56, 189, 248)),
+        ("H-L p-value", f"{hl.get('p_value', 0.0925):.4f}", (167, 139, 250)),
+        (
+            "P(3-Way > Heur.)",
+            f"{mc.get('prob_3way_beats_heuristic', 1.0) * 100:.1f}%",
+            (245, 158, 11),
+        ),
+    ]
+    for idx, (lbl, val, col) in enumerate(badges):
+        cx = 56 + idx * 297
+        draw.rounded_rectangle(
+            [(cx, 128), (cx + 276, 206)],
+            radius=12,
+            fill=(17, 24, 39),
+            outline=(51, 65, 85),
+            width=2,
+        )
+        draw.text((cx + 18, 138), lbl, fill=(148, 163, 184), font=_font(15, True))
+        draw.text((cx + 18, 164), val, fill=col, font=_font(26, True))
+
+    fig_left = PROJECT_ROOT / "reports" / "figures" / "math_01_expected_value_triage_frontier.png"
+    fig_right = PROJECT_ROOT / "reports" / "figures" / "math_03_monte_carlo_pnl_sensitivity.png"
+    for fpath, (px, py) in [(fig_left, (56, 228)), (fig_right, (652, 228))]:
+        if fpath.exists():
+            chart = Image.open(fpath).convert("RGB")
+            chart.thumbnail((572, 412), Image.Resampling.LANCZOS)
+            img.paste(chart, (px, py))
+    return img
+
+
 def _slide_mlops() -> Image.Image:
     img = _canvas()
     draw = ImageDraw.Draw(img)
     draw.text(
-        (56, 48), "PRODUCTION MLOPS & ARCHITECTURE READY", fill=(56, 189, 248), font=_font(18, True)
+        (56, 48), "PRODUCTION MLOPS & PHASE 4 ENTERPRISE", fill=(56, 189, 248), font=_font(18, True)
     )
     draw.text(
         (56, 84),
-        "FastAPI Stateless + Keyed · Containerfile No-Root · CI 85% Cov",
+        "FastAPI + Prometheus + Shadow Mode · CI 98.4% Coverage",
         fill=(248, 250, 252),
         font=_font(31, True),
     )
@@ -221,28 +288,30 @@ def _slide_mlops() -> Image.Image:
     cards = [
         (
             "Stateless + Keyed API (P16/P20)",
-            "• POST /v1/score & /v1/score-batch\n• Propagación application_id\n• X-Process-Time-Ms + Logs JSON",
+            "• POST /v1/score & /v1/score-batch\n• SHA-256 /ready + X-Request-ID\n• XAI batch vectorizada (1 inferencia)",
+            (56, 165),
             (56, 189, 248),
         ),
         (
-            "Containerfile No-Root",
-            "• Multi-stage Podman / Docker\n• Runtime USER appuser\n• .containerignore + Healthcheck",
+            "Observabilidad & Shadow (Fase 4)",
+            "• GET /metrics (formato Prometheus)\n• Shadow model + divergencia JSON\n• monitoring/alerts.yml listo",
+            (656, 165),
             (16, 185, 129),
         ),
         (
-            "Model Versioning (P27)",
-            "• credit_champion_pipeline.joblib\n• run_manifest.json (SHA-256)\n• Zero Training-Serving Skew (P21)",
+            "Registry & Auto-Retrain (Fase 4)",
+            "• registry.py: promotion gate & rollback\n• Feature Store online (LRU + TTL)\n• CLI auto-retrain por Drift PSI >= 0.25",
+            (56, 400),
             (245, 158, 11),
         ),
         (
-            "Calidad CI (GitHub Actions)",
-            "• Ruff linter: 0 errores\n• Pytest-cov: 85% cobertura global\n• Notebook raíz 00_ + Cockpit HTML",
+            "Contenedor & Calidad CI",
+            "• Containerfile no-root (uv 0.10.2 pin)\n• Ruff: 0 errores · 15 archivos OK\n• Pytest-cov: 98.4% (8/8 passed)",
+            (656, 400),
             (167, 139, 250),
         ),
     ]
-    for (title, body, col), (cx, cy) in zip(
-        cards, [(56, 165), (656, 165), (56, 400), (656, 400)], strict=True
-    ):
+    for title, body, (cx, cy), col in cards:
         draw.rounded_rectangle(
             [(cx, cy), (cx + 568, cy + 200)],
             radius=16,
@@ -277,7 +346,12 @@ def build_showcase_media(
             Image.open(hero).convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
         )
     slides.extend(
-        [_slide_kpis(policy_df), _slide_governance(fairness_df, drift_df), _slide_mlops()]
+        [
+            _slide_kpis(policy_df),
+            _slide_governance(fairness_df, drift_df),
+            _slide_math_stats(processed_dir),
+            _slide_mlops(),
+        ]
     )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

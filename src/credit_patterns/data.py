@@ -7,7 +7,7 @@ import zlib
 import numpy as np
 import pandas as pd
 
-from .config import RANDOM_STATE
+from .config import DEFAULT_BOUNDS, RANDOM_STATE, DataContractBounds
 
 REQUIRED_COLUMNS = {
     "application_id",
@@ -31,7 +31,7 @@ def generate_credit_dataset(
     seed: int = RANDOM_STATE,
     drift_shift: bool = False,
 ) -> pd.DataFrame:
-    """Generate realistic imbalanced credit applications (~12% default) with v1/v2 schema mix.
+    """Generate realistic imbalanced credit applications (~15.8% default) with v1/v2 schema mix.
 
     - High-cardinality categoricals (`merchant_industry`, `zip_code`) exercise Pattern 1 (Hashed Feature).
     - Legacy v1 records (~25%) lack `open_banking_cashflow_ratio` to exercise Pattern 23 (Bridged Schema).
@@ -122,8 +122,12 @@ def generate_credit_dataset(
     )
 
 
-def validate_credit_contract(df: pd.DataFrame, require_target: bool = False) -> None:
-    """Enforce data contract before splitting or scoring."""
+def validate_credit_contract(
+    df: pd.DataFrame,
+    require_target: bool = False,
+    bounds: DataContractBounds = DEFAULT_BOUNDS,
+) -> None:
+    """Enforce data contract before splitting or scoring using centralized bounds."""
     expected = set(REQUIRED_COLUMNS)
     if require_target:
         expected.add("default")
@@ -134,12 +138,30 @@ def validate_credit_contract(df: pd.DataFrame, require_target: bool = False) -> 
         raise ValueError("Credit dataset must not be empty")
     if (df["loan_amount_usd"] <= 0).any() or (df["annual_income_usd"] <= 0).any():
         raise ValueError("loan_amount_usd and annual_income_usd must be > 0")
-    if ((df["credit_score"] < 300) | (df["credit_score"] > 850)).any():
-        raise ValueError("credit_score must be within [300, 850]")
-    if ((df["dti_ratio"] < 0) | (df["dti_ratio"] > 2.0)).any():
-        raise ValueError("dti_ratio must be within [0.0, 2.0]")
-    if (df["delinquencies_2y"] < 0).any():
-        raise ValueError("delinquencies_2y must be >= 0")
+    if (df["loan_amount_usd"] > bounds.loan_amount_max_usd).any() or (
+        df["annual_income_usd"] > bounds.annual_income_max_usd
+    ).any():
+        raise ValueError(
+            f"loan_amount_usd must be <= {bounds.loan_amount_max_usd} and "
+            f"annual_income_usd must be <= {bounds.annual_income_max_usd}"
+        )
+    if (
+        (df["credit_score"] < bounds.credit_score_min)
+        | (df["credit_score"] > bounds.credit_score_max)
+    ).any():
+        raise ValueError(
+            f"credit_score must be within [{bounds.credit_score_min}, {bounds.credit_score_max}]"
+        )
+    if ((df["dti_ratio"] < bounds.dti_min) | (df["dti_ratio"] > bounds.dti_max)).any():
+        raise ValueError(f"dti_ratio must be within [{bounds.dti_min}, {bounds.dti_max}]")
+    if (
+        (df["delinquencies_2y"] < bounds.delinquencies_min)
+        | (df["delinquencies_2y"] > bounds.delinquencies_max)
+    ).any():
+        raise ValueError(
+            f"delinquencies_2y must be within "
+            f"[{bounds.delinquencies_min}, {bounds.delinquencies_max}]"
+        )
 
 
 def apply_bridged_schema(df: pd.DataFrame) -> pd.DataFrame:

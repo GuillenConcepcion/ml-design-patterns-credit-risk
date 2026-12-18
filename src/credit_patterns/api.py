@@ -6,6 +6,7 @@ import json
 import logging
 import threading
 import time
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -13,17 +14,23 @@ from pathlib import Path
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from .config import (
     DATA_PROCESSED_DIR,
+    DEFAULT_BOUNDS,
     DEFAULT_ECONOMICS,
     MODEL_VERSION,
     MODELS_DIR,
     REPORTS_DASHBOARD_DIR,
 )
-from .governance import explain_single_application, load_run_manifest
+from .governance import (
+    compute_file_sha256,
+    explain_applications_batch,
+    explain_single_application,
+    load_run_manifest,
+)
 from .modeling import apply_three_way_triage
 
 logger = logging.getLogger("credit_patterns.api")
@@ -43,17 +50,32 @@ class LoanApplicationRequest(BaseModel):
 
     application_id: str = Field(default="APP-API-001")
     applicant_id: str = Field(default="CUST-90001")
-    credit_score: float = Field(ge=300.0, le=850.0, default=685.0)
-    annual_income_usd: float = Field(gt=1000.0, le=5_000_000.0, default=72_000.0)
-    loan_amount_usd: float = Field(gt=500.0, le=500_000.0, default=18_000.0)
-    dti_ratio: float = Field(ge=0.01, le=1.5, default=0.31)
-    delinquencies_2y: int = Field(ge=0, le=20, default=0)
+    credit_score: float = Field(
+        ge=DEFAULT_BOUNDS.credit_score_min, le=DEFAULT_BOUNDS.credit_score_max, default=685.0
+    )
+    annual_income_usd: float = Field(
+        gt=DEFAULT_BOUNDS.annual_income_min_usd,
+        le=DEFAULT_BOUNDS.annual_income_max_usd,
+        default=72_000.0,
+    )
+    loan_amount_usd: float = Field(
+        gt=DEFAULT_BOUNDS.loan_amount_min_usd,
+        le=DEFAULT_BOUNDS.loan_amount_max_usd,
+        default=18_000.0,
+    )
+    dti_ratio: float = Field(ge=DEFAULT_BOUNDS.dti_min, le=DEFAULT_BOUNDS.dti_max, default=0.31)
+    delinquencies_2y: int = Field(
+        ge=DEFAULT_BOUNDS.delinquencies_min, le=DEFAULT_BOUNDS.delinquencies_max, default=0
+    )
+    # Free-form string intentionally accepted; OneHotEncoder(handle_unknown="ignore") handles cold-start values safely.
     employment_type: str = Field(default="Full-Time")
     merchant_industry: str = Field(default="IND-014")
     zip_code: str = Field(default="ZIP-1042")
     age_group: str = Field(default="30-44")
     region: str = Field(default="Metro-North")
-    open_banking_cashflow_ratio: float | None = Field(default=None, ge=0.05, le=5.0)
+    open_banking_cashflow_ratio: float | None = Field(
+        default=None, ge=DEFAULT_BOUNDS.cashflow_min, le=DEFAULT_BOUNDS.cashflow_max
+    )
 
 
 class KeyedLoanDecisionResponse(BaseModel):
@@ -81,10 +103,23 @@ def create_app(
     model_path: Path = DEFAULT_MODEL_PATH,
     manifest_path: Path = DEFAULT_MANIFEST_PATH,
     dashboard_path: Path = DEFAULT_DASHBOARD_PATH,
+    shadow_model_path: Path | None = None,
 ) -> FastAPI:
     model_cache: dict[str, object] = {}
     cache_lock = threading.Lock()
+    metrics_lock = threading.Lock()
+    metrics_state: dict[str, float] = {
+        "http_requests_total": 0.0,
+        "decision_APPROVE_total": 0.0,
+        "decision_NEUTRAL_REVIEW_total": 0.0,
+        "decision_DECLINE_total": 0.0,
+        "shadow_evaluations_total": 0.0,
+        "shadow_decision_divergence_total": 0.0,
+        "latency_ms_sum": 0.0,
+        "latency_ms_count": 0.0,
+    }
     manifest = load_run_manifest(manifest_path)
+    drift_retrain_flag = 1 if manifest.get("drift_gate", {}).get("retrain_triggered") else 0
     model_version = str(manifest.get("model_version", MODEL_VERSION))
     model_sha256 = (
         manifest.get("artifacts", {})
@@ -101,8 +136,60 @@ def create_app(
                             status_code=503,
                             detail="Champion model not found. Run `uv run python -m credit_patterns.cli` first.",
                         )
+                    actual_sha256 = compute_file_sha256(model_path)
+                    if model_sha256 != "unverified" and actual_sha256 != model_sha256:
+                        raise HTTPException(
+                            status_code=503,
+                            detail=(
+                                "Model integrity check failed (SHA-256 mismatch against "
+                                "run_manifest.json)."
+                            ),
+                        )
+                    model_cache["sha256"] = actual_sha256
                     model_cache["model"] = joblib.load(model_path)
         return model_cache["model"]
+
+    def _get_shadow_model():  # type: ignore[no-untyped-def]
+        if shadow_model_path is None or not shadow_model_path.exists():
+            return None
+        if "shadow" not in model_cache:
+            with cache_lock:
+                if "shadow" not in model_cache:
+                    model_cache["shadow"] = joblib.load(shadow_model_path)
+        return model_cache["shadow"]
+
+    def _record_decision_metric(decision: str) -> None:
+        key = f"decision_{decision}_total"
+        with metrics_lock:
+            metrics_state[key] = metrics_state.get(key, 0.0) + 1.0
+
+    def _maybe_run_shadow(df: pd.DataFrame, primary_decision: str, request_id: str | None) -> None:
+        shadow = _get_shadow_model()
+        if shadow is None:
+            return
+        s_prob = float(shadow.predict_proba(df)[:, 1][0])
+        s_dec = str(
+            apply_three_way_triage(df, pd.Series([s_prob]).to_numpy(), econ=DEFAULT_ECONOMICS).iloc[
+                0
+            ]["decision"]
+        )
+        diverged = s_dec != primary_decision
+        with metrics_lock:
+            metrics_state["shadow_evaluations_total"] += 1.0
+            if diverged:
+                metrics_state["shadow_decision_divergence_total"] += 1.0
+        logger.info(
+            json.dumps(
+                {
+                    "event": "shadow_comparison",
+                    "request_id": request_id,
+                    "primary_decision": primary_decision,
+                    "shadow_decision": s_dec,
+                    "shadow_pd": round(s_prob, 4),
+                    "diverged": diverged,
+                }
+            )
+        )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -122,14 +209,21 @@ def create_app(
 
     @app.middleware("http")
     async def timing_and_logging(request: Request, call_next):  # type: ignore[no-untyped-def]
+        request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
         t0 = time.perf_counter()
         response = await call_next(request)
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        with metrics_lock:
+            metrics_state["http_requests_total"] += 1.0
+            metrics_state["latency_ms_sum"] += elapsed_ms
+            metrics_state["latency_ms_count"] += 1.0
         response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
+        response.headers["X-Request-ID"] = request_id
         logger.info(
             json.dumps(
                 {
                     "event": "http_request",
+                    "request_id": request_id,
                     "method": request.method,
                     "path": request.url.path,
                     "status_code": response.status_code,
@@ -155,8 +249,38 @@ def create_app(
             "status": "ready",
             "service": "ml-design-patterns-credit-risk",
             "model_version": model_version,
-            "model_sha256": str(model_sha256),
+            "model_sha256": str(model_cache.get("sha256", model_sha256)),
         }
+
+    @app.get("/metrics", response_class=PlainTextResponse)
+    def prometheus_metrics() -> PlainTextResponse:
+        """Prometheus text exposition endpoint for observability & Grafana dashboards."""
+        with metrics_lock:
+            s = dict(metrics_state)
+        avg_ms = s["latency_ms_sum"] / s["latency_ms_count"] if s["latency_ms_count"] else 0.0
+        lines = [
+            "# HELP credit_http_requests_total Total HTTP requests served.",
+            "# TYPE credit_http_requests_total counter",
+            f"credit_http_requests_total {int(s['http_requests_total'])}",
+            "# HELP credit_triage_decisions_total Total loan triage decisions by action.",
+            "# TYPE credit_triage_decisions_total counter",
+            f'credit_triage_decisions_total{{decision="APPROVE"}} {int(s["decision_APPROVE_total"])}',
+            f'credit_triage_decisions_total{{decision="NEUTRAL_REVIEW"}} {int(s["decision_NEUTRAL_REVIEW_total"])}',
+            f'credit_triage_decisions_total{{decision="DECLINE"}} {int(s["decision_DECLINE_total"])}',
+            "# HELP credit_request_latency_ms_avg Mean HTTP request latency in milliseconds.",
+            "# TYPE credit_request_latency_ms_avg gauge",
+            f"credit_request_latency_ms_avg {avg_ms:.3f}",
+            "# HELP credit_shadow_evaluations_total Shadow model evaluations executed.",
+            "# TYPE credit_shadow_evaluations_total counter",
+            f"credit_shadow_evaluations_total {int(s['shadow_evaluations_total'])}",
+            "# HELP credit_shadow_decision_divergence_total Shadow vs primary decision mismatches.",
+            "# TYPE credit_shadow_decision_divergence_total counter",
+            f"credit_shadow_decision_divergence_total {int(s['shadow_decision_divergence_total'])}",
+            "# HELP credit_drift_retrain_triggered Whether Pattern 18 drift gate triggered retrain.",
+            "# TYPE credit_drift_retrain_triggered gauge",
+            f"credit_drift_retrain_triggered {drift_retrain_flag}",
+        ]
+        return PlainTextResponse(content="\n".join(lines) + "\n", media_type="text/plain")
 
     @app.get("/dashboard", response_class=HTMLResponse)
     def serve_dashboard() -> HTMLResponse:
@@ -165,7 +289,7 @@ def create_app(
         return HTMLResponse(content=dashboard_path.read_text(encoding="utf-8"))
 
     @app.post("/v1/score", response_model=KeyedLoanDecisionResponse)
-    def score_single(req: LoanApplicationRequest) -> KeyedLoanDecisionResponse:
+    def score_single(req: LoanApplicationRequest, request: Request) -> KeyedLoanDecisionResponse:
         model = _get_model()
         row = req.model_dump()
         df = pd.DataFrame([row])
@@ -173,13 +297,16 @@ def create_app(
         triage = apply_three_way_triage(
             df, pd.Series([pd_prob]).to_numpy(), econ=DEFAULT_ECONOMICS
         ).iloc[0]
+        decision = str(triage["decision"])
+        _record_decision_metric(decision)
+        _maybe_run_shadow(df, decision, request.headers.get("X-Request-ID"))
         return KeyedLoanDecisionResponse(
             application_id=req.application_id,
             model_version=model_version,
             predicted_pd=float(triage["predicted_pd"]),
             expected_loss_usd=float(triage["expected_loss_usd"]),
             expected_net_profit_usd=float(triage["expected_net_profit_usd"]),
-            decision=str(triage["decision"]),
+            decision=decision,
             top_risk_drivers=explain_single_application(row, pd_prob, model=model),
         )
 
@@ -190,20 +317,22 @@ def create_app(
         df = pd.DataFrame(rows)
         pd_probs = model.predict_proba(df)[:, 1]
         triage_df = apply_three_way_triage(df, pd_probs, econ=DEFAULT_ECONOMICS)
-        decisions = [
-            KeyedLoanDecisionResponse(
-                application_id=str(triage_df.iloc[i]["application_id"]),
-                model_version=model_version,
-                predicted_pd=float(triage_df.iloc[i]["predicted_pd"]),
-                expected_loss_usd=float(triage_df.iloc[i]["expected_loss_usd"]),
-                expected_net_profit_usd=float(triage_df.iloc[i]["expected_net_profit_usd"]),
-                decision=str(triage_df.iloc[i]["decision"]),
-                top_risk_drivers=explain_single_application(
-                    rows[i], float(pd_probs[i]), model=model
-                ),
+        all_drivers = explain_applications_batch(rows, pd_probs, model=model)
+        decisions = []
+        for i in range(len(rows)):
+            dec = str(triage_df.iloc[i]["decision"])
+            _record_decision_metric(dec)
+            decisions.append(
+                KeyedLoanDecisionResponse(
+                    application_id=str(triage_df.iloc[i]["application_id"]),
+                    model_version=model_version,
+                    predicted_pd=float(triage_df.iloc[i]["predicted_pd"]),
+                    expected_loss_usd=float(triage_df.iloc[i]["expected_loss_usd"]),
+                    expected_net_profit_usd=float(triage_df.iloc[i]["expected_net_profit_usd"]),
+                    decision=dec,
+                    top_risk_drivers=all_drivers[i],
+                )
             )
-            for i in range(len(rows))
-        ]
         return BatchScoreResponse(count=len(decisions), decisions=decisions)
 
     return app

@@ -1,0 +1,30 @@
+groups:
+  - name: credit_risk_mlops_alerts
+    rules:
+      - alert: CreditModelDriftRetrainTriggered
+        expr: credit_drift_retrain_triggered == 1
+        for: 5m
+        labels:
+          severity: warning
+          pattern: P18
+        annotations:
+          summary: "Drift PSI >= 0.25 detectado en el motor de riesgo crediticio"
+          description: "Ejecutar `credit-patterns-pipeline auto-retrain` y evaluar challenger en registry."
+
+      - alert: CreditApiHighMeanLatency
+        expr: credit_request_latency_ms_avg > 150
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latencia media HTTP > 150 ms en API de scoring"
+          description: "Revisar carga de CPU, tamaño de batch o tiempo de inferencia del Stacking."
+
+      - alert: CreditShadowDivergenceSpike
+        expr: (credit_shadow_decision_divergence_total / clamp_min(credit_shadow_evaluations_total, 1)) > 0.20
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "Divergencia > 20% entre modelo Champion y Shadow"
+          description: "Auditar decisiones discrepantes antes de promover el challenger."
