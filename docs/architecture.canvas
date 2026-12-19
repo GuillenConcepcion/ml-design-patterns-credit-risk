@@ -1,0 +1,304 @@
+{
+  "nodes": [
+    {
+      "id": "api",
+      "type": "text",
+      "x": 1050,
+      "y": 80,
+      "width": 270,
+      "height": 132,
+      "color": "1",
+      "text": "**api.py** \u00b7 `Serving & Observability` (341 LOC)\n\nPattern 16 (Stateless Serving Function) & Pattern 20 (Keyed Predictions) via FastAPI + Pydantic V2.\n\n*API:* `create_app`"
+    },
+    {
+      "id": "canvas_export",
+      "type": "text",
+      "x": 1380,
+      "y": 80,
+      "width": 270,
+      "height": 132,
+      "color": "4",
+      "text": "**canvas_export.py** \u00b7 `Analytics & Showcase` (451 LOC)\n\nGenerate JSON Canvas 1.0 (`docs/architecture.canvas`) and interactive HTML Canvas (`docs/canvas.html`).\n\n*API:* `inspect_package, build_json_canvas, build_html_canvas, export_canvas`"
+    },
+    {
+      "id": "cli",
+      "type": "text",
+      "x": 1050,
+      "y": 275,
+      "width": 270,
+      "height": 132,
+      "color": "1",
+      "text": "**cli.py** \u00b7 `Serving & Observability` (233 LOC)\n\nPattern 17 (Batch Serving) & Pattern 25 (Workflow Pipeline) idempotent CLI orchestrator.\n\n*API:* `run_pipeline, run_batch_scoring, run_auto_retrain_gate, main`"
+    },
+    {
+      "id": "config",
+      "type": "text",
+      "x": 60,
+      "y": 80,
+      "width": 270,
+      "height": 132,
+      "color": "5",
+      "text": "**config.py** \u00b7 `Core & Contracts` (136 LOC)\n\nDomain configuration, credit unit economics, and project paths."
+    },
+    {
+      "id": "dashboard",
+      "type": "text",
+      "x": 1380,
+      "y": 275,
+      "width": 270,
+      "height": 132,
+      "color": "5",
+      "text": "**dashboard.py** \u00b7 `Analytics & Showcase` (187 LOC)\n\nStandalone self-contained HTML Executive Cockpit for ML Design Patterns Credit Risk.\n\n*API:* `build_dashboard`"
+    },
+    {
+      "id": "data",
+      "type": "text",
+      "x": 60,
+      "y": 275,
+      "width": 270,
+      "height": 132,
+      "color": "5",
+      "text": "**data.py** \u00b7 `Data & Reproducibility` (197 LOC)\n\nData generation, Data Contracts, Pattern 22 (Repeatable Splitting) & Pattern 23 (Bridged Schema).\n\n*API:* `generate_credit_dataset, validate_credit_contract, apply_bridged_schema, repeatable_entity_split`"
+    },
+    {
+      "id": "feature_store",
+      "type": "text",
+      "x": 390,
+      "y": 80,
+      "width": 270,
+      "height": 132,
+      "color": "4",
+      "text": "**feature_store.py** \u00b7 `Phase 4 \u00b7 Enterprise MLOps` (61 LOC)\n\nPhase 4 \u00b7 Lightweight thread-safe online Feature Store with TTL eviction."
+    },
+    {
+      "id": "features",
+      "type": "text",
+      "x": 60,
+      "y": 470,
+      "width": 270,
+      "height": 132,
+      "color": "5",
+      "text": "**features.py** \u00b7 `Data & Reproducibility` (121 LOC)\n\nPattern 1 (Hashed Feature), Pattern 3 (Feature Cross) & Pattern 21 (Transform Pipeline).\n\n*API:* `build_preprocessing_pipeline`"
+    },
+    {
+      "id": "governance",
+      "type": "text",
+      "x": 720,
+      "y": 80,
+      "width": 270,
+      "height": 132,
+      "color": "3",
+      "text": "**governance.py** \u00b7 `Governance & Responsible AI` (374 LOC)\n\nPattern 29 (Explainable Predictions), Pattern 30 (Fairness Lens), Pattern 18 (Continued Eval/Drift) & Pattern 27 (Model Versioning).\n\n*API:* `compute_global_explanations, explain_applications_batch, explain_single_application, audit_fairness_slices (+5)`"
+    },
+    {
+      "id": "math_stats_report",
+      "type": "text",
+      "x": 1380,
+      "y": 470,
+      "width": 270,
+      "height": 132,
+      "color": "6",
+      "text": "**math_stats_report.py** \u00b7 `Analytics & Showcase` (479 LOC)\n\nMathematical & statistical model formulation, diagnostics, and figures.\n\n*API:* `compute_analytical_thresholds, compute_ece, compute_hosmer_lemeshow, compute_ks_stat (+6)`"
+    },
+    {
+      "id": "media",
+      "type": "text",
+      "x": 1380,
+      "y": 665,
+      "width": 270,
+      "height": 132,
+      "color": "1",
+      "text": "**media.py** \u00b7 `Analytics & Showcase` (388 LOC)\n\nGenerate LinkedIn/Web-compatible HD MP4 (yuv420p + faststart) and README GIF preview.\n\n*API:* `build_showcase_media`"
+    },
+    {
+      "id": "modeling",
+      "type": "text",
+      "x": 390,
+      "y": 275,
+      "width": 270,
+      "height": 132,
+      "color": "6",
+      "text": "**modeling.py** \u00b7 `Modeling & 3-Way Triage` (222 LOC)\n\nPattern 28 (Heuristic Benchmark), Pattern 10 (Rebalancing), Pattern 7 (Ensembles), Pattern 5 (Reframing) & Patterns 8-9 (Cascade + Neutral Class).\n\n*API:* `heuristic_benchmark_pd, train_rebalanced_stacking_model, apply_three_way_triage, evaluate_financial_portfolio`"
+    },
+    {
+      "id": "registry",
+      "type": "text",
+      "x": 720,
+      "y": 275,
+      "width": 270,
+      "height": 132,
+      "color": "4",
+      "text": "**registry.py** \u00b7 `Phase 4 \u00b7 Enterprise MLOps` (133 LOC)\n\nPhase 4 \u00b7 Lightweight Model Registry (Champion/Challenger/Archived) with promotion gate.\n\n*API:* `register_model_version, promote_challenger_if_better, rollback_champion`"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_config_to_api",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "api",
+      "toSide": "left"
+    },
+    {
+      "id": "e_governance_to_api",
+      "fromNode": "governance",
+      "fromSide": "right",
+      "toNode": "api",
+      "toSide": "left"
+    },
+    {
+      "id": "e_modeling_to_api",
+      "fromNode": "modeling",
+      "fromSide": "right",
+      "toNode": "api",
+      "toSide": "left"
+    },
+    {
+      "id": "e_config_to_canvas_export",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "canvas_export",
+      "toSide": "left"
+    },
+    {
+      "id": "e_config_to_cli",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "cli",
+      "toSide": "left"
+    },
+    {
+      "id": "e_dashboard_to_cli",
+      "fromNode": "dashboard",
+      "fromSide": "right",
+      "toNode": "cli",
+      "toSide": "left"
+    },
+    {
+      "id": "e_data_to_cli",
+      "fromNode": "data",
+      "fromSide": "right",
+      "toNode": "cli",
+      "toSide": "left"
+    },
+    {
+      "id": "e_governance_to_cli",
+      "fromNode": "governance",
+      "fromSide": "right",
+      "toNode": "cli",
+      "toSide": "left"
+    },
+    {
+      "id": "e_modeling_to_cli",
+      "fromNode": "modeling",
+      "fromSide": "right",
+      "toNode": "cli",
+      "toSide": "left"
+    },
+    {
+      "id": "e_registry_to_cli",
+      "fromNode": "registry",
+      "fromSide": "right",
+      "toNode": "cli",
+      "toSide": "left"
+    },
+    {
+      "id": "e_config_to_dashboard",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "dashboard",
+      "toSide": "left"
+    },
+    {
+      "id": "e_governance_to_dashboard",
+      "fromNode": "governance",
+      "fromSide": "right",
+      "toNode": "dashboard",
+      "toSide": "left"
+    },
+    {
+      "id": "e_config_to_data",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "data",
+      "toSide": "left"
+    },
+    {
+      "id": "e_data_to_features",
+      "fromNode": "data",
+      "fromSide": "right",
+      "toNode": "features",
+      "toSide": "left"
+    },
+    {
+      "id": "e_config_to_governance",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "governance",
+      "toSide": "left"
+    },
+    {
+      "id": "e_modeling_to_governance",
+      "fromNode": "modeling",
+      "fromSide": "right",
+      "toNode": "governance",
+      "toSide": "left"
+    },
+    {
+      "id": "e_config_to_math_stats_report",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "math_stats_report",
+      "toSide": "left"
+    },
+    {
+      "id": "e_data_to_math_stats_report",
+      "fromNode": "data",
+      "fromSide": "right",
+      "toNode": "math_stats_report",
+      "toSide": "left"
+    },
+    {
+      "id": "e_modeling_to_math_stats_report",
+      "fromNode": "modeling",
+      "fromSide": "right",
+      "toNode": "math_stats_report",
+      "toSide": "left"
+    },
+    {
+      "id": "e_config_to_media",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "media",
+      "toSide": "left"
+    },
+    {
+      "id": "e_config_to_modeling",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "modeling",
+      "toSide": "left"
+    },
+    {
+      "id": "e_features_to_modeling",
+      "fromNode": "features",
+      "fromSide": "right",
+      "toNode": "modeling",
+      "toSide": "left"
+    },
+    {
+      "id": "e_config_to_registry",
+      "fromNode": "config",
+      "fromSide": "right",
+      "toNode": "registry",
+      "toSide": "left"
+    },
+    {
+      "id": "e_governance_to_registry",
+      "fromNode": "governance",
+      "fromSide": "right",
+      "toNode": "registry",
+      "toSide": "left"
+    }
+  ]
+}

@@ -7,12 +7,13 @@
 [![Python](https://img.shields.io/badge/Python-3.12%2B-3776ab?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
 [![uv](https://img.shields.io/badge/Managed_with-uv-10b981?style=for-the-badge)](pyproject.toml)
 [![ML Design Patterns](https://img.shields.io/badge/ML_Design_Patterns-19_Implemented-0ea5e9?style=for-the-badge)](docs/RECRUITER_AND_DS_STRATEGY.md)
+[![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-GitHub_Pages-8b5cf6?style=for-the-badge&logo=githubpages&logoColor=white)](https://guillenconcepcion.github.io/ml-design-patterns-credit-risk/)
 [![License: All Rights Reserved](https://img.shields.io/badge/License-All_Rights_Reserved-f59e0b?style=for-the-badge)](LICENSE)
 
 > **De los Patrones de Diseño ML a Producción Real** — Proyecto integral de autoaprendizaje y portafolio que implementa **19 Machine Learning Design Patterns** (*Lakshmanan, Robinson & Munn, O'Reilly 2020*) sobre un motor de **Riesgo Crediticio y Triaje de Préstamos en 3 Vías**, con FastAPI (`/health`, `/ready`, `/v1/score`, `/v1/score-batch`), XAI local ligada al modelo, Fairness Lens, Drift PSI, trazabilidad SHA-256 y CI automatizado.
 >
 > **¿Eres Reclutador / Hiring Manager o Data Scientist?**  
-> 👉 Revisa la [**Estrategia de Alto Impacto (30s / 5 min + 6 Q&A Técnicos)**](docs/RECRUITER_AND_DS_STRATEGY.md) · [**Arquitectura, Roadmap, C4 y Modelo Matemático**](docs/ARCHITECTURE_AND_ROADMAP.md) · Abre el [**Notebook Raíz (`00_`)**](notebooks/00_business_case_eda_patrones_y_simulacion.ipynb) · Explora el [**Cockpit HTML**](docs/index.html).
+> 👉 Revisa la [**Estrategia de Alto Impacto (30s / 5 min + 6 Q&A Técnicos)**](docs/RECRUITER_AND_DS_STRATEGY.md) · [**Arquitectura, Roadmap, C4 y Modelo Matemático**](docs/ARCHITECTURE_AND_ROADMAP.md) · [**Architecture Canvas (Live)**](https://guillenconcepcion.github.io/ml-design-patterns-credit-risk/canvas.html) · Abre el [**Notebook Raíz (`00_`)**](notebooks/00_business_case_eda_patrones_y_simulacion.ipynb) · Explora el [**Cockpit HTML (Live)**](https://guillenconcepcion.github.io/ml-design-patterns-credit-risk/).
 
 ---
 
@@ -94,6 +95,8 @@ ml-design-patterns-credit-risk/
 ├── data/processed/                 # Dataset, policy_benchmark, fairness, drift, run_manifest.json (SHA-256)
 ├── docs/
 │   ├── index.html                  # Cockpit HTML interactivo autocontenido
+│   ├── canvas.html                 # Architecture Canvas interactivo (pan/zoom/drag, AST)
+│   ├── architecture.canvas         # JSON Canvas Spec 1.0 (Obsidian / Git diffable)
 │   ├── ARCHITECTURE_AND_ROADMAP.md # Roadmap, C4, Proceso, Secuencia y Modelo Matemático
 │   └── RECRUITER_AND_DS_STRATEGY.md
 ├── images/
